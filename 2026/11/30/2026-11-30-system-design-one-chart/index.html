@@ -1,0 +1,646 @@
+<!DOCTYPE html><html lang="zh-TW" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"><title>一图流学习系统设计：从架构扩容、缓存数据库到高并发流量治理 | 不抽烟的🐇</title><meta name="keywords" content="系统设计,后端架构,高并发,缓存,分布式,一图流"><meta name="author" content="kikock"><meta name="copyright" content="kikock"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#f7f9fe"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-touch-fullscreen" content="yes"><meta name="apple-mobile-web-app-title" content="一图流学习系统设计：从架构扩容、缓存数据库到高并发流量治理"><meta name="application-name" content="一图流学习系统设计：从架构扩容、缓存数据库到高并发流量治理"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="#f7f9fe"><meta property="og:type" content="article"><meta property="og:title" content="一图流学习系统设计：从架构扩容、缓存数据库到高并发流量治理"><meta property="og:url" content="https://home.34462958.xyz/2026/11/30/2026-11-30-system-design-one-chart/index.html"><meta property="og:site_name" content="不抽烟的🐇"><meta property="og:description" content="“系统设计最难的从来不是记住某个中间件的名字，而是在吞吐量、延迟、一致性与可用性之间做出合理的工程权衡。”  无论是从零搭建一套高并发后端服务，还是在技术评审与架构面试中拆解复杂系统，脑海里都需要一张清晰、连贯的全局链路图——请求从客户端发出后，如何穿过 CDN、负载均衡、无状态应用集群、多级缓"><meta property="og:locale" content="zh-TW"><meta property="og:image" content="https://home.34462958.xyz/images/system-design-one-chart/cover.jpg"><meta property="article:author" content="kikock"><meta property="article:tag"><meta name="twitter:card" content="summary"><meta name="twitter:image" content="https://home.34462958.xyz/images/system-design-one-chart/cover.jpg"><meta name="description" content="“系统设计最难的从来不是记住某个中间件的名字，而是在吞吐量、延迟、一致性与可用性之间做出合理的工程权衡。”  无论是从零搭建一套高并发后端服务，还是在技术评审与架构面试中拆解复杂系统，脑海里都需要一张清晰、连贯的全局链路图——请求从客户端发出后，如何穿过 CDN、负载均衡、无状态应用集群、多级缓"><link rel="shortcut icon" href="/favicon.ico"><link rel="canonical" href="https://home.34462958.xyz/2026/11/30/2026-11-30-system-design-one-chart/"><link rel="preconnect" href="//cdn.cbd.int"/><meta name="google-site-verification" content="xxx"/><meta name="baidu-site-verification" content="code-xxx"/><meta name="msvalidate.01" content="xxx"/><link rel="stylesheet" href="/css/index.css"><link rel="stylesheet" href="https://cdn.cbd.int/node-snackbar@0.1.16/dist/snackbar.min.css" media="print" onload="this.media='all'"><link rel="stylesheet" href="https://cdn.cbd.int/@fancyapps/ui@5.0.28/dist/fancybox/fancybox.css" media="print" onload="this.media='all'"><script>const GLOBAL_CONFIG = {
+  linkPageTop: undefined,
+  peoplecanvas: undefined,
+  postHeadAiDescription: undefined,
+  diytitle: {"enable":true,"leaveTitle":"w(ﾟДﾟ)w 不要走！再看看嘛！","backTitle":"♪(^∇^*)欢迎肥来！"},
+  LA51: undefined,
+  greetingBox: {"enable":true,"default":"晚上好👋","list":[{"greeting":"晚安😴","startTime":0,"endTime":5},{"greeting":"早上好鸭👋, 祝你一天好心情！","startTime":6,"endTime":9},{"greeting":"上午好👋, 状态很好，鼓励一下～","startTime":10,"endTime":10},{"greeting":"11点多啦, 在坚持一下就吃饭啦～","startTime":11,"endTime":11},{"greeting":"午安👋, 宝贝","startTime":12,"endTime":14},{"greeting":"🌈充实的一天辛苦啦！","startTime":14,"endTime":18},{"greeting":"19点喽, 奖励一顿丰盛的大餐吧🍔。","startTime":19,"endTime":19},{"greeting":"晚上好👋, 在属于自己的时间好好放松😌~","startTime":20,"endTime":24}]},
+  twikooEnvId: '',
+  commentBarrageConfig:undefined,
+  root: '/',
+  preloader: {"source":3},
+  friends_vue_info: undefined,
+  navMusic: false,
+  mainTone: undefined,
+  authorStatus: {"skills":["🤖️ 数码科技爱好者","🏠 智能家居小能手","🔨 设计开发一条虫","🏃 脚踏实地行动派","💢 人菜游戏瘾还大"]},
+  algolia: undefined,
+  localSearch: undefined,
+  translate: {"defaultEncoding":2,"translateDelay":0,"msgToTraditionalChinese":"繁","msgToSimplifiedChinese":"简","rightMenuMsgToTraditionalChinese":"转为繁体","rightMenuMsgToSimplifiedChinese":"转为简体"},
+  noticeOutdate: undefined,
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":330},
+  copy: {
+    success: '複製成功',
+    error: '複製錯誤',
+    noSupport: '瀏覽器不支援'
+  },
+  relativeDate: {
+    homepage: false,
+    simplehomepage: true,
+    post: false
+  },
+  runtime: '天',
+  date_suffix: {
+    just: '剛剛',
+    min: '分鐘前',
+    hour: '小時前',
+    day: '天前',
+    month: '個月前'
+  },
+  copyright: undefined,
+  lightbox: 'fancybox',
+  Snackbar: {"chs_to_cht":"你已切換為繁體","cht_to_chs":"你已切換為簡體","day_to_night":"你已切換為深色模式","night_to_day":"你已切換為淺色模式","bgLight":"#425AEF","bgDark":"#1f1f1f","position":"top-center"},
+  source: {
+    justifiedGallery: {
+      js: 'https://cdn.cbd.int/flickr-justified-gallery@2.1.2/dist/fjGallery.min.js',
+      css: 'https://cdn.cbd.int/flickr-justified-gallery@2.1.2/dist/fjGallery.css'
+    }
+  },
+  isPhotoFigcaption: false,
+  islazyload: true,
+  isAnchor: false,
+  shortcutKey: undefined,
+  autoDarkmode: true
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  configTitle: '不抽烟的🐇',
+  title: '一图流学习系统设计：从架构扩容、缓存数据库到高并发流量治理',
+  postAI: '',
+  pageFillDescription: '🗺️ 一图流全景导览, 一、扩容与高可用：先把地基打牢, 1. 先纵向扩容再横向扩容, 2. 应用服务器无状态化（Stateless）, 3. 负载均衡（L4 vs L7）与高可用指标, 4. 架构估算必备数字基准, 二、缓存策略：用空间换时间防住击穿与雪崩, 1. 什么该缓存什么不该缓存？, 2. 三种经典读写策略对比, 3. 淘汰策略、故障防护与 CDN, 三、数据库选型与索引：SQL 优先与并发控制, 1. 选型铁律：从 SQL 开始有明确理由再引入 NoSQL, 2. B+Tree 索引原则与联合索引, 3. ACID 事务与并发抢占控制, 四、数据扩展：读写分离、分片与一致性哈希, 1. 主从复制与读写分离, 2. 水平分片（Sharding）, 3. 一致性哈希（Consistent Hashing）, 4. CAP 定理与最终一致性, 五、流量高峰治理：守住系统最后四道防线, 六、实战落地对照：以档案管理系统为例, ✅ 架构设计自检 Checklist系统设计最难的从来不是记住某个中间件的名字而是在吞吐量延迟一致性与可用性之间做出合理的工程权衡无论是从零搭建一套高并发后端服务还是在技术评审与架构面试中拆解复杂系统脑海里都需要一张清晰连贯的全局链路图请求从客户端发出后如何穿过负载均衡无状态应用集群多级缓存主从分片数据库并在流量洪峰来袭时通过限流消息队列与熔断机制守住底线本文将后端系统设计最核心的五大模块浓缩为一张全景架构图关键数字基准工程决策清单帮你用最短时间建立完整的系统设计知识框架一图流全景导览先看全局脉络请求从左向右流转五大支柱分别解决了算力扩展读性能持久化存储写存扩展以及极端流量保护五个核心问题模块核心主题关键架构思想扩容与高可用先纵后横应用无状态化负载均衡消除单点容量与延迟基准缓存策略旁路直写回写缓存击穿与冷启动防护边缘分发数据库选型优先原则四类场景联合索引与并发锁数据扩展主从复制与延迟读主分片策略一致性哈希与虚拟节点取舍流量高峰治理消息队列削峰幂等键与死信队列指数退避抖动令牌桶限流熔断降级一扩容与高可用先把地基打牢先纵向扩容再横向扩容纵向扩容直接升级单机内存与磁盘零代码改动运维简单但存在物理上限且无法消除单点故障横向扩容在负载均衡器后挂接多台应用实例当单机性能见顶或业务要求高可用不允许单机停机时必须采用应用服务器无状态化横向扩容的前提是应用节点本身不保留状态任意请求打到任意实例都能得到相同结果会话状态外置存入等共享存储或使用带签名的无状态如文件资产外置用户上传的文件统一存入对象存储如阿里云绝不落本地磁盘确保节点可以随时缩容或重建负载均衡与高可用指标调度算法默认采用轮询若请求耗时差异较大如长连接复杂报表与普通接口混杂优先使用最少连接四层七层四层负载均衡基于端口转发吞吐极高延迟低七层负载均衡解析报文可按路径或请求头精细路由例如转往业务集群转往静态资源或对象存储消除单点配置健康检查自动摘除异常节点负载均衡器本身主备多活部署跨可用区容灾可用性等级年度允许最大停机时间常见架构形态约小时年单可用区多实例主从切换约分钟年跨可用区多活自动故障转移架构估算必备数字基准估算每天万次请求平均但容量规划必须按峰值通常是均值的倍设计延迟数量级内存读取数据中心内网往返机械磁盘寻道比内存慢约万倍跨洲网络往返二缓存策略用空间换时间防住击穿与雪崩什么该缓存什么不该缓存适合缓存读多写少变化频率低或计算代价高的数据用户基础资料系统配置复杂聚合报表不适合缓存账户余额扣减库存等强实时强一致数据或需配合分布式锁与数据库事务兜底核心指标是缓存命中率三种经典读写策略对比策略写入流程读取流程优缺点与适用场景旁路缓存更新后删除缓存键非直接更新先读缓存未命中读并回填带默认首选减少并发读写覆盖导致的脏数据直写缓存同步写入缓存与直接读缓存数据较新但写入延迟翻倍回写缓存只写缓存异步批量刷直接读缓存写吞吐极高但节点宕机有丢数据风险客户端请求查询缓存命中未命中加互斥锁防击穿获取锁数据库读取并回填随机抖动写入更新请求先更新数据库删除对应缓存键淘汰策略故障防护与与淘汰算法越短数据越新但命中率越低默认采用淘汰最近最少使用若少数热点长期高频访问则选淘汰频率最低三大典型风险与解法缓存击穿热点过期瞬间大量请求打穿至单请求互斥锁重建叠加随机抖动冷启动雪崩缓存重启或大面积同时过期分批随机预热脚本熔断保护数据陈旧短时间可容忍关键写操作采用更新删缓存边缘分发将图片推至离用户最近的边缘节点带内容哈希的静态资源如可设为超长缓存首页等高频更新文件缩短或发布时主动刷新三数据库选型与索引优先与并发控制选型铁律从开始有明确理由再引入关系型数据库具备固定事务外键约束与灵活的关联查询能力能够覆盖绝大多数业务仅当遇到海量简单查找高度动态的字段结构超高吞吐写入或复杂图关系遍历时再引入对应的类型代表产品核心优势与典型场景键值型亚毫秒级按键读写适合缓存分布式锁排行榜文档型类灵活结构适合半结构化配置内容管理日志归档宽列型超高写入吞吐按已知分区键快速读取适合时序数据聊天消息图数据库原生存储节点与边关系适合社交好友链风控反欺诈知识图谱索引原则与联合索引索引本质是有序的查找结构能避免全表扫描但会占用额外磁盘空间并降低写入速度联合索引最左前缀原则若建立联合索引则与均可命中索引但单独查询无法命中围绕高频筛选关联与排序字段建索引并养成用检查执行计划的习惯事务与并发抢占控制事务确保多步操作满足原子性一致性隔离性持久性要么全成功要么全回滚面对高并发资源抢占如扣减最后一件库存悲观锁行锁适合冲突概率极高的短事务直接串行化保护乐观锁版本号检查适合读多写少冲突较少的场景四数据扩展读写分离分片与一致性哈希主从复制与读写分离架构模式主库承接全部写入并同步至从库读请求分摊给多个从库主库宕机时由从库晋升接管注意异步复制在极端宕机下可能丢失最后几条写入复制延迟应对主从同步通常有数毫秒到数秒延迟若用户刚保存配置刷新页面却读到旧值可在写入后的一小段窗口期内强制将该用户自己的读请求路由到主库水平分片当单库写入吞吐或单表数据量到达物理极限时必须进行水平分片范围分片按时间或区间切分天然支持范围扫描但极易产生写入热点例如新数据全挤在最新分片哈希分片数据分布均匀但范围查询需要广播扫描所有分片分片键选择优先选择高频查询条件如尽量让单次请求落在单个分片内避免跨分片与分布式事务一致性哈希传统取模在节点扩缩容如台扩到台时会导致约的键失效迁移引发缓存雪崩或大规模数据重平衡传统取模台扩台约键需迁移一致性哈希环虚拟节点台扩台仅迁移约键网络分区发生时强一致优先系统支付账务归档校验高可用优先系统信息流点赞浏览量最终一致一致性哈希将节点与映射到同一个闭合哈希环上新增台节点仅影响顺时针相邻的一小段区间约迁移量再通过为每个物理节点分配多个虚拟节点彻底解决节点数较少时的数据倾斜问题定理与最终一致性当分布式系统发生网络分区时只能在一致性与可用性之间二选一模型宁可拒绝部分请求绝不返回过期或不一致数据金融支付库存扣减核心电子归档校验模型优先保证服务持续响应允许短时数据陈旧后台异步同步达到最终一致性信息流点赞数文章阅读量五流量高峰治理守住系统最后四道防线面对突发流量或下游依赖故障单靠扩容来不及响应必须依赖四道治理防线入口限流保护按用户或在时间窗口内限流常用令牌桶算法允许短时合法突发流量同时平滑长期平均速率触发限流后返回标准状态码并附带响应头集群模式下限流计数器统一托管在消息队列异步削峰在请求接收与重逻辑执行之间接入队列如接收后立即返回后台按可控速率拉取消费非常适合视频转码报表导出邮件群发大批量数据清洗等耗时任务并可根据队列堆积长度动态扩缩幂等性与死信队列绝大多数消息队列只保证至少一次投递必须假设消息会被重复消费幂等性设计每次请求任务携带唯一幂等键消费前查重已处理过则直接跳过超过最大重试次数仍失败的消息转入死信队列隔离异常数据并留痕告警便于人工排查或补偿重放智能重试熔断与降级退避抖动重试仅对可恢复异常超时重试绝不重试等客户端错误采用指数退避随机抖动防止大量客户端同时重连引发惊群效应所有外部调用必须设置明确超时熔断器下游连续失败达到阈值时快速断开调用状态避免线程池被拖垮引发雪崩服务降级高峰期或故障时主动关闭非核心功能如实时统计推荐位返回兜底缓存或简化结果全力保住主链路可用六实战落地对照以档案管理系统为例把上述五大架构模块放到一个典型的业务系统例如高并发档案管理系统中每条设计原则都能直接对应到具体的工程落地方案业务痛点架构难题对应的系统设计原则落地工程方案档案电子原件在多节点部署下无法共享访问应用无状态化扩容应用服务器保持无状态不落本地盘扫描件等档案原件统一存入对象存储数据库仅保留档案元数据与文件校验摘要全宗目录树分类字典高频查询拖慢数据库旁路缓存防击穿缓存引入缓存目录与字典数据目录调整时删除对应缓存键热点全宗节点加互斥锁随机抖动防止过期击穿千万级档案台账检索慢刚归档却查不到联合索引读写分离数据围绕高频检索条件建联合索引并用调优列表查询走从库用户刚提交归档后的短时间窗口内强制读主库集中移交批量归档高峰期并发冲突或重复入库削峰幂等流量批量归档识别与格式转换进入消息队列异步削峰按档案编号生成幂等键防止重复建档异常任务转入死信队列隔离并支持人工重试架构设计自检在做技术方案评审或系统重构时可以用这个问题快速扫一遍自己的设计单点去掉任意一台应用服务器或负载均衡器系统还能正常对外服务吗缓存热点同时过期或缓存整体重启时数据库扛得住吗索引与读写核心查询走对联合索引了吗写后立刻读会不会因为主从延迟读到旧值分片如果单表写入量翻倍按什么分片键切分能避免跨分片查询兜底上游流量突增倍或下游接口超时时限流异步队列幂等和降级开关都就位了吗',
+  isPost: true,
+  isHome: false,
+  isHighlightShrink: false,
+  isToc: true,
+  postUpdate: '2026-11-30 13:12:30',
+  postMainColor: '',
+}</script><noscript><style type="text/css">
+  #nav {
+    opacity: 1
+  }
+  .justified-gallery img {
+    opacity: 1
+  }
+
+  #recent-posts time,
+  #post-meta time {
+    display: inline !important
+  }
+</style></noscript><script>(win=>{
+      win.saveToLocal = {
+        set: (key, value, ttl) => {
+          if (ttl === 0) return
+          const now = Date.now()
+          const expiry = now + ttl * 86400000
+          const item = {
+            value,
+            expiry
+          }
+          localStorage.setItem(key, JSON.stringify(item))
+        },
+      
+        get: key => {
+          const itemStr = localStorage.getItem(key)
+      
+          if (!itemStr) {
+            return undefined
+          }
+          const item = JSON.parse(itemStr)
+          const now = Date.now()
+      
+          if (now > item.expiry) {
+            localStorage.removeItem(key)
+            return undefined
+          }
+          return item.value
+        }
+      }
+    
+      win.getScript = (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        script.onerror = reject
+        script.onload = script.onreadystatechange = function() {
+          const loadState = this.readyState
+          if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+          script.onload = script.onreadystatechange = null
+          resolve()
+        }
+
+        Object.keys(attr).forEach(key => {
+          script.setAttribute(key, attr[key])
+        })
+
+        document.head.appendChild(script)
+      })
+    
+      win.getCSS = (url, id = false) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onerror = reject
+        link.onload = link.onreadystatechange = function() {
+          const loadState = this.readyState
+          if (loadState && loadState !== 'loaded' && loadState !== 'complete') return
+          link.onload = link.onreadystatechange = null
+          resolve()
+        }
+        document.head.appendChild(link)
+      })
+    
+      win.activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#18171d')
+        }
+      }
+      win.activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f7f9fe')
+        }
+      }
+      const t = saveToLocal.get('theme')
+    
+          const isDarkMode = window.matchMedia('(prefers-color-scheme: dark)').matches
+          const isLightMode = window.matchMedia('(prefers-color-scheme: light)').matches
+          const isNotSpecified = window.matchMedia('(prefers-color-scheme: no-preference)').matches
+          const hasNoSupport = !isDarkMode && !isLightMode && !isNotSpecified
+
+          if (t === undefined) {
+            if (isLightMode) activateLightMode()
+            else if (isDarkMode) activateDarkMode()
+            else if (isNotSpecified || hasNoSupport) {
+              const now = new Date()
+              const hour = now.getHours()
+              const isNight = hour <= 6 || hour >= 18
+              isNight ? activateDarkMode() : activateLightMode()
+            }
+            window.matchMedia('(prefers-color-scheme: dark)').addListener(e => {
+              if (saveToLocal.get('theme') === undefined) {
+                e.matches ? activateDarkMode() : activateLightMode()
+              }
+            })
+          } else if (t === 'light') activateLightMode()
+          else activateDarkMode()
+        
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        if (asideStatus === 'hide') {
+          document.documentElement.classList.add('hide-aside')
+        } else {
+          document.documentElement.classList.remove('hide-aside')
+        }
+      }
+    
+      const detectApple = () => {
+        if(/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)){
+          document.documentElement.classList.add('apple')
+        }
+      }
+      detectApple()
+    })(window)</script><meta name="generator" content="Hexo 7.2.0"></head><body data-type="anzhiyu"><div id="web_bg"></div><div id="an_music_bg"></div><div id="loading-box" onclick="document.getElementById(&quot;loading-box&quot;).classList.add(&quot;loaded&quot;)"><div class="loading-bg"><img class="loading-img nolazyload" alt="加载头像2" src="/img/avatar.jpg"/><div class="loading-image-dot"></div></div></div><script>const preloader = {
+  endLoading: () => {
+    document.getElementById('loading-box').classList.add("loaded");
+  },
+  initLoading: () => {
+    document.getElementById('loading-box').classList.remove("loaded")
+  }
+}
+window.addEventListener('load',()=> { preloader.endLoading() })
+setTimeout(function(){preloader.endLoading();},10000)
+
+if (true) {
+  document.addEventListener('pjax:send', () => { preloader.initLoading() })
+  document.addEventListener('pjax:complete', () => { preloader.endLoading() })
+}</script><link rel="stylesheet" href="https://cdn.cbd.int/anzhiyu-theme-static@1.1.10/progress_bar/progress_bar.css"/><script async="async" src="https://cdn.cbd.int/pace-js@1.2.4/pace.min.js" data-pace-options="{ &quot;restartOnRequestAfter&quot;:false,&quot;eventLag&quot;:false}"></script><div class="post" id="body-wrap"><header class="post-bg" id="page-header"><nav id="nav"><div id="nav-group"><span id="blog_name"><a id="site-name" href="/" accesskey="h"><div class="title">不抽烟的🐇</div><i class="anzhiyufont anzhiyu-icon-house-chimney"></i></a></span><div class="mask-name-container"><div id="name-container"><a id="page-name" href="javascript:anzhiyu.scrollToDest(0, 500)">PAGE_NAME</a></div></div><div id="menus"><div class="menus_items"><div class="menus_item"><a class="site-page" href="javascript:void(0);"><span> 文章</span></a><ul class="menus_item_child"><li><a class="site-page child faa-parent animated-hover" href="/archives/"><i class="anzhiyufont anzhiyu-icon-box-archive faa-tada" style="font-size: 0.9em;"></i><span> 隧道</span></a></li><li><a class="site-page child faa-parent animated-hover" href="/categories/"><i class="anzhiyufont anzhiyu-icon-shapes faa-tada" style="font-size: 0.9em;"></i><span> 分类</span></a></li><li><a class="site-page child faa-parent animated-hover" href="/tags/"><i class="anzhiyufont anzhiyu-icon-tags faa-tada" style="font-size: 0.9em;"></i><span> 标签</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="javascript:void(0);"><span> 关于</span></a><ul class="menus_item_child"><li><a class="site-page child faa-parent animated-hover" href="/about/"><i class="anzhiyufont anzhiyu-icon-paper-plane faa-tada" style="font-size: 0.9em;"></i><span> 关于本人</span></a></li><li><a class="site-page child faa-parent animated-hover" href="javascript:toRandomPost()"><i class="anzhiyufont anzhiyu-icon-shoe-prints1 faa-tada" style="font-size: 0.9em;"></i><span> 随便逛逛</span></a></li></ul></div></div></div><div id="nav-right"><div class="nav-button" id="randomPost_button"><a class="site-page" onclick="toRandomPost()" title="随机前往一个文章" href="javascript:void(0);"><i class="anzhiyufont anzhiyu-icon-dice"></i></a></div><div id="console"><div class="console-card-group-reward"><ul class="reward-all console-card"><li class="reward-item"><a href="https://npm.elemecdn.com/anzhiyu-blog@1.1.6/img/post/common/qrcode-weichat.png" target="_blank"><img class="post-qr-code-img" alt="微信" src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="https://npm.elemecdn.com/anzhiyu-blog@1.1.6/img/post/common/qrcode-weichat.png"/></a><div class="post-qr-code-desc">微信</div></li><li class="reward-item"><a href="https://npm.elemecdn.com/anzhiyu-blog@1.1.6/img/post/common/qrcode-alipay.png" target="_blank"><img class="post-qr-code-img" alt="支付宝" src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="https://npm.elemecdn.com/anzhiyu-blog@1.1.6/img/post/common/qrcode-alipay.png"/></a><div class="post-qr-code-desc">支付宝</div></li></ul></div><div class="console-card-group"><div class="console-card-group-left"><div class="console-card" id="card-newest-comments"><div class="card-content"><div class="author-content-item-tips">互动</div><span class="author-content-item-title"> 最新評論</span></div><div class="aside-list"><span>正在載入中...</span></div></div></div><div class="console-card-group-right"><div class="console-card tags"><div class="card-content"><div class="author-content-item-tips">兴趣点</div><span class="author-content-item-title">寻找你感兴趣的领域</span><div class="card-tags"><div class="item-headline"></div><div class="card-tag-cloud"><a href="/tags/AI/" style="font-size: 1.05rem;">AI<sup>7</sup></a><a href="/tags/AI-Agent/" style="font-size: 1.05rem;">AI Agent<sup>3</sup></a><a href="/tags/AI-IDE/" style="font-size: 1.05rem;">AI IDE<sup>1</sup></a><a href="/tags/Antigravity/" style="font-size: 1.05rem;">Antigravity<sup>3</sup></a><a href="/tags/Clawdbot/" style="font-size: 1.05rem;">Clawdbot<sup>3</sup></a><a href="/tags/Cloudflare-Workers/" style="font-size: 1.05rem;">Cloudflare Workers<sup>1</sup></a><a href="/tags/Content-Creation/" style="font-size: 1.05rem;">Content Creation<sup>1</sup></a><a href="/tags/DevOps/" style="font-size: 1.05rem;">DevOps<sup>2</sup></a><a href="/tags/Fluent-Design/" style="font-size: 1.05rem;">Fluent Design<sup>3</sup></a><a href="/tags/Full-Stack/" style="font-size: 1.05rem;">Full Stack<sup>1</sup></a><a href="/tags/Git/" style="font-size: 1.05rem;">Git<sup>1</sup></a><a href="/tags/Google-Antigravity/" style="font-size: 1.05rem;">Google Antigravity<sup>1</sup></a><a href="/tags/Hosts/" style="font-size: 1.05rem;">Hosts<sup>1</sup></a><a href="/tags/Java/" style="font-size: 1.05rem;">Java<sup>2</sup></a><a href="/tags/Kubernetes/" style="font-size: 1.05rem;">Kubernetes<sup>1</sup></a><a href="/tags/Kuboard/" style="font-size: 1.05rem;">Kuboard<sup>1</sup></a><a href="/tags/Linux/" style="font-size: 1.05rem;">Linux<sup>34</sup></a><a href="/tags/Rancher/" style="font-size: 1.05rem;">Rancher<sup>1</sup></a><a href="/tags/Rust/" style="font-size: 1.05rem;">Rust<sup>5</sup></a><a href="/tags/Serverless/" style="font-size: 1.05rem;">Serverless<sup>1</sup></a><a href="/tags/Slash-Commands/" style="font-size: 1.05rem;">Slash Commands<sup>1</sup></a><a href="/tags/Tauri/" style="font-size: 1.05rem;">Tauri<sup>3</sup></a><a href="/tags/Telegram-Bot/" style="font-size: 1.05rem;">Telegram Bot<sup>4</sup></a><a href="/tags/TypeScript/" style="font-size: 1.05rem;">TypeScript<sup>1</sup></a><a href="/tags/VS-Code-%E6%89%A9%E5%B1%95/" style="font-size: 1.05rem;">VS Code 扩展<sup>1</sup></a><a href="/tags/Webhook/" style="font-size: 1.05rem;">Webhook<sup>1</sup></a><a href="/tags/Windows/" style="font-size: 1.05rem;">Windows<sup>3</sup></a><a href="/tags/%E4%B8%80%E5%9B%BE%E6%B5%81/" style="font-size: 1.05rem;">一图流<sup>1</sup></a><a href="/tags/%E4%BA%91%E5%8E%9F%E7%94%9F/" style="font-size: 1.05rem;">云原生<sup>1</sup></a><a href="/tags/%E5%88%86%E5%B8%83%E5%BC%8F/" style="font-size: 1.05rem;">分布式<sup>1</sup></a><a href="/tags/%E5%8F%8D%E5%90%91%E4%BB%A3%E7%90%86/" style="font-size: 1.05rem;">反向代理<sup>1</sup></a><a href="/tags/%E5%90%8E%E7%AB%AF%E6%9E%B6%E6%9E%84/" style="font-size: 1.05rem;">后端架构<sup>1</sup></a><a href="/tags/%E5%B9%B4%E7%BB%88%E6%80%BB%E7%BB%93/" style="font-size: 1.05rem;">年终总结<sup>1</sup></a><a href="/tags/%E5%BE%AE%E6%9C%8D%E5%8A%A1/" style="font-size: 1.05rem;">微服务<sup>1</sup></a><a href="/tags/%E6%95%88%E7%8E%87%E5%B7%A5%E5%85%B7/" style="font-size: 1.05rem;">效率工具<sup>4</sup></a><a href="/tags/%E7%8E%AF%E5%A2%83%E5%8F%98%E9%87%8F/" style="font-size: 1.05rem;">环境变量<sup>1</sup></a><a href="/tags/%E7%B3%BB%E7%BB%9F%E8%AE%BE%E8%AE%A1/" style="font-size: 1.05rem;">系统设计<sup>1</sup></a><a href="/tags/%E7%BC%93%E5%AD%98/" style="font-size: 1.05rem;">缓存<sup>1</sup></a><a href="/tags/%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86/" style="font-size: 1.05rem;">网络管理<sup>1</sup></a><a href="/tags/%E9%AB%98%E5%B9%B6%E5%8F%91/" style="font-size: 1.05rem;">高并发<sup>1</sup></a></div></div><hr/></div></div><div class="console-card history"><div class="item-headline"><i class="anzhiyufont anzhiyu-icon-box-archiv"></i><span>文章</span></div><div class="card-archives"><div class="item-headline"><i class="anzhiyufont anzhiyu-icon-archive"></i><span>歸檔</span><a class="card-more-btn" href="/archives/" title="檢視更多">
+    <i class="anzhiyufont anzhiyu-icon-angle-right"></i></a></div><ul class="card-archive-list"><li class="card-archive-list-item"><a class="card-archive-list-link" href="/archives/2026/11/"><span class="card-archive-list-date">十一月 2026</span><div class="card-archive-list-count-group"><span class="card-archive-list-count">4</span><span>篇</span></div></a></li><li class="card-archive-list-item"><a class="card-archive-list-link" href="/archives/2026/10/"><span class="card-archive-list-date">十月 2026</span><div class="card-archive-list-count-group"><span class="card-archive-list-count">4</span><span>篇</span></div></a></li><li class="card-archive-list-item"><a class="card-archive-list-link" href="/archives/2026/08/"><span class="card-archive-list-date">八月 2026</span><div class="card-archive-list-count-group"><span class="card-archive-list-count">3</span><span>篇</span></div></a></li><li class="card-archive-list-item"><a class="card-archive-list-link" href="/archives/2026/05/"><span class="card-archive-list-date">五月 2026</span><div class="card-archive-list-count-group"><span class="card-archive-list-count">2</span><span>篇</span></div></a></li><li class="card-archive-list-item"><a class="card-archive-list-link" href="/archives/2026/04/"><span class="card-archive-list-date">四月 2026</span><div class="card-archive-list-count-group"><span class="card-archive-list-count">3</span><span>篇</span></div></a></li><li class="card-archive-list-item"><a class="card-archive-list-link" href="/archives/2026/03/"><span class="card-archive-list-date">三月 2026</span><div class="card-archive-list-count-group"><span class="card-archive-list-count">1</span><span>篇</span></div></a></li><li class="card-archive-list-item"><a class="card-archive-list-link" href="/archives/2026/02/"><span class="card-archive-list-date">二月 2026</span><div class="card-archive-list-count-group"><span class="card-archive-list-count">6</span><span>篇</span></div></a></li><li class="card-archive-list-item"><a class="card-archive-list-link" href="/archives/2026/01/"><span class="card-archive-list-date">一月 2026</span><div class="card-archive-list-count-group"><span class="card-archive-list-count">5</span><span>篇</span></div></a></li></ul></div><hr/></div></div></div><div class="button-group"><div class="console-btn-item"><a class="darkmode_switchbutton" title="显示模式切换" href="javascript:void(0);"><i class="anzhiyufont anzhiyu-icon-moon"></i></a></div><div class="console-btn-item" id="consoleHideAside" onclick="anzhiyu.hideAsideBtn()" title="边栏显示控制"><a class="asideSwitch"><i class="anzhiyufont anzhiyu-icon-arrows-left-right"></i></a></div></div><div class="console-mask" onclick="anzhiyu.hideConsole()" href="javascript:void(0);"></div></div><div class="nav-button" id="nav-totop"><a class="totopbtn" href="javascript:void(0);"><i class="anzhiyufont anzhiyu-icon-arrow-up"></i><span id="percent" onclick="anzhiyu.scrollToDest(0,500)">0</span></a></div><div id="toggle-menu"><a class="site-page" href="javascript:void(0);" title="切换"><i class="anzhiyufont anzhiyu-icon-bars"></i></a></div></div></div></nav><div id="post-info"><div id="post-firstinfo"><div class="meta-firstline"><a class="post-meta-original">原创</a><span class="post-meta-categories"><span class="post-meta-separator"></span><i class="anzhiyufont anzhiyu-icon-inbox post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E6%9E%B6%E6%9E%84%E8%AE%BE%E8%AE%A1/" itemprop="url">架构设计</a><i class="anzhiyufont anzhiyu-icon-angle-right post-meta-separator"></i><i class="anzhiyufont anzhiyu-icon-inbox post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E6%9E%B6%E6%9E%84%E8%AE%BE%E8%AE%A1/%E5%90%8E%E7%AB%AF%E5%BC%80%E5%8F%91/" itemprop="url">后端开发</a></span><span class="article-meta tags"><a class="article-meta__tags" href="/tags/%E7%B3%BB%E7%BB%9F%E8%AE%BE%E8%AE%A1/" tabindex="-1" itemprop="url"> <span> <i class="anzhiyufont anzhiyu-icon-hashtag"></i>系统设计</span></a><a class="article-meta__tags" href="/tags/%E5%90%8E%E7%AB%AF%E6%9E%B6%E6%9E%84/" tabindex="-1" itemprop="url"> <span> <i class="anzhiyufont anzhiyu-icon-hashtag"></i>后端架构</span></a><a class="article-meta__tags" href="/tags/%E9%AB%98%E5%B9%B6%E5%8F%91/" tabindex="-1" itemprop="url"> <span> <i class="anzhiyufont anzhiyu-icon-hashtag"></i>高并发</span></a><a class="article-meta__tags" href="/tags/%E7%BC%93%E5%AD%98/" tabindex="-1" itemprop="url"> <span> <i class="anzhiyufont anzhiyu-icon-hashtag"></i>缓存</span></a><a class="article-meta__tags" href="/tags/%E5%88%86%E5%B8%83%E5%BC%8F/" tabindex="-1" itemprop="url"> <span> <i class="anzhiyufont anzhiyu-icon-hashtag"></i>分布式</span></a><a class="article-meta__tags" href="/tags/%E4%B8%80%E5%9B%BE%E6%B5%81/" tabindex="-1" itemprop="url"> <span> <i class="anzhiyufont anzhiyu-icon-hashtag"></i>一图流</span></a></span></div></div><h1 class="post-title" itemprop="name headline">一图流学习系统设计：从架构扩容、缓存数据库到高并发流量治理</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="anzhiyufont anzhiyu-icon-calendar-days post-meta-icon"></i><span class="post-meta-label">發表於</span><time class="post-meta-date-created" itemprop="dateCreated datePublished" datetime="2026-11-30T21:00:00.000Z" title="發表於 2026-11-30 21:00:00">2026-11-30</time><span class="post-meta-separator"></span><i class="anzhiyufont anzhiyu-icon-history post-meta-icon"></i><span class="post-meta-label">更新於</span><time class="post-meta-date-updated" itemprop="dateCreated datePublished" datetime="2026-11-30T13:12:30.198Z" title="更新於 2026-11-30 13:12:30">2026-11-30</time></span></div><div class="meta-secondline"><span class="post-meta-separator"></span><span class="post-meta-wordcount"><i class="anzhiyufont anzhiyu-icon-file-word post-meta-icon" title="文章字数"></i><span class="post-meta-label" title="文章字数">字數總計:</span><span class="word-count" title="文章字数">3.9k</span><span class="post-meta-separator"></span><i class="anzhiyufont anzhiyu-icon-clock post-meta-icon" title="阅读时长"></i><span class="post-meta-label" title="阅读时长">閱讀時長:</span><span>12分鐘</span></span><span class="post-meta-separator"></span><span class="post-meta-pv-cv" id="" data-flag-title="一图流学习系统设计：从架构扩容、缓存数据库到高并发流量治理"><i class="anzhiyufont anzhiyu-icon-fw-eye post-meta-icon"></i><span class="post-meta-label" title="阅读量">閱讀量:</span><span id="busuanzi_value_page_pv"><i class="anzhiyufont anzhiyu-icon-spinner anzhiyu-spin"></i></span></span><span class="post-meta-separator">       </span><span class="post-meta-position" title="作者IP属地为绵阳"><i class="anzhiyufont anzhiyu-icon-location-dot"></i>绵阳</span></div></div></div><section class="main-hero-waves-area waves-area"><svg class="waves-svg" xmlns="http://www.w3.org/2000/svg" xlink="http://www.w3.org/1999/xlink" viewBox="0 24 150 28" preserveAspectRatio="none" shape-rendering="auto"><defs><path id="gentle-wave" d="M -160 44 c 30 0 58 -18 88 -18 s 58 18 88 18 s 58 -18 88 -18 s 58 18 88 18 v 44 h -352 Z"></path></defs><g class="parallax"><use href="#gentle-wave" x="48" y="0"></use><use href="#gentle-wave" x="48" y="3"></use><use href="#gentle-wave" x="48" y="5"></use><use href="#gentle-wave" x="48" y="7"></use></g></svg></section><div id="post-top-cover"><img class="nolazyload" id="post-top-bg" src="/images/system-design-one-chart/cover.jpg"></div></header><main id="blog-container"><div class="layout" id="content-inner"><div id="post"><article class="post-content" id="article-container" itemscope itemtype="https://home.34462958.xyz/2026/11/30/2026-11-30-system-design-one-chart/"><header><a class="post-meta-categories" href="/categories/%E6%9E%B6%E6%9E%84%E8%AE%BE%E8%AE%A1/" itemprop="url">架构设计</a><a class="post-meta-categories" href="/categories/%E6%9E%B6%E6%9E%84%E8%AE%BE%E8%AE%A1/%E5%90%8E%E7%AB%AF%E5%BC%80%E5%8F%91/" itemprop="url">后端开发</a><a href="/tags/%E7%B3%BB%E7%BB%9F%E8%AE%BE%E8%AE%A1/" tabindex="-1" itemprop="url">系统设计</a><a href="/tags/%E5%90%8E%E7%AB%AF%E6%9E%B6%E6%9E%84/" tabindex="-1" itemprop="url">后端架构</a><a href="/tags/%E9%AB%98%E5%B9%B6%E5%8F%91/" tabindex="-1" itemprop="url">高并发</a><a href="/tags/%E7%BC%93%E5%AD%98/" tabindex="-1" itemprop="url">缓存</a><a href="/tags/%E5%88%86%E5%B8%83%E5%BC%8F/" tabindex="-1" itemprop="url">分布式</a><a href="/tags/%E4%B8%80%E5%9B%BE%E6%B5%81/" tabindex="-1" itemprop="url">一图流</a><h1 id="CrawlerTitle" itemprop="name headline">一图流学习系统设计：从架构扩容、缓存数据库到高并发流量治理</h1><span itemprop="author" itemscope itemtype="http://schema.org/Person">kikock</span><time itemprop="dateCreated datePublished" datetime="2026-11-30T21:00:00.000Z" title="發表於 2026-11-30 21:00:00">2026-11-30</time><time itemprop="dateCreated datePublished" datetime="2026-11-30T13:12:30.198Z" title="更新於 2026-11-30 13:12:30">2026-11-30</time></header><p><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="/images/system-design-one-chart/cover.jpg" alt="系统设计一图流封面"></p>
+<blockquote>
+<p>“系统设计最难的从来不是记住某个中间件的名字，而是在<strong>吞吐量、延迟、一致性与可用性</strong>之间做出合理的工程权衡。”</p>
+</blockquote>
+<p>无论是从零搭建一套高并发后端服务，还是在技术评审与架构面试中拆解复杂系统，脑海里都需要一张清晰、连贯的<strong>全局链路图</strong>——请求从客户端发出后，如何穿过 CDN、负载均衡、无状态应用集群、多级缓存、主从&#x2F;分片数据库，并在流量洪峰来袭时通过限流、消息队列与熔断机制守住底线。</p>
+<p>本文将后端系统设计最核心的五大模块浓缩为<strong>一张全景架构图 + 关键数字基准 + 工程决策清单</strong>，帮你用最短时间建立完整的系统设计知识框架。</p>
+<span id="more"></span>
+
+<hr>
+<h2 id="🗺️-一图流全景导览"><a href="#🗺️-一图流全景导览" class="headerlink" title="🗺️ 一图流全景导览"></a>🗺️ 一图流全景导览</h2><p>先看全局脉络：请求从左向右流转，五大支柱分别解决了<strong>算力扩展、读性能、持久化存储、写&#x2F;存扩展、以及极端流量保护</strong>五个核心问题。</p>
+<p><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="/images/system-design-one-chart/system-design-panorama.jpg" alt="系统设计一图流全景图"></p>
+<table>
+<thead>
+<tr>
+<th align="center">模块</th>
+<th align="left">核心主题</th>
+<th align="left">关键架构思想</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="center"><strong>01</strong></td>
+<td align="left"><strong>扩容与高可用</strong></td>
+<td align="left">先纵后横、应用无状态化、L4&#x2F;L7 负载均衡、消除单点、容量与延迟基准</td>
+</tr>
+<tr>
+<td align="center"><strong>02</strong></td>
+<td align="left"><strong>缓存策略</strong></td>
+<td align="left">旁路&#x2F;直写&#x2F;回写、TTL&#x2F;LRU&#x2F;LFU、缓存击穿与冷启动防护、CDN 边缘分发</td>
+</tr>
+<tr>
+<td align="center"><strong>03</strong></td>
+<td align="left"><strong>数据库选型</strong></td>
+<td align="left">SQL 优先原则、四类 NoSQL 场景、B+Tree 联合索引与 <code>EXPLAIN</code>、ACID 并发锁</td>
+</tr>
+<tr>
+<td align="center"><strong>04</strong></td>
+<td align="left"><strong>数据扩展</strong></td>
+<td align="left">主从复制与延迟读主、分片策略、一致性哈希与虚拟节点、CAP（CP&#x2F;AP）取舍</td>
+</tr>
+<tr>
+<td align="center"><strong>05</strong></td>
+<td align="left"><strong>流量高峰治理</strong></td>
+<td align="left">消息队列削峰、幂等键与死信队列、指数退避+抖动、令牌桶限流、熔断降级</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="一、扩容与高可用：先把地基打牢"><a href="#一、扩容与高可用：先把地基打牢" class="headerlink" title="一、扩容与高可用：先把地基打牢"></a>一、扩容与高可用：先把地基打牢</h2><p><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="/images/system-design-one-chart/01-scaling.jpg" alt="系统设计 1/5：扩容"></p>
+<h3 id="1-先纵向扩容，再横向扩容"><a href="#1-先纵向扩容，再横向扩容" class="headerlink" title="1. 先纵向扩容，再横向扩容"></a>1. 先纵向扩容，再横向扩容</h3><ul>
+<li><strong>纵向扩容（Scale Up）</strong>：直接升级单机 CPU、内存与磁盘。零代码改动、运维简单，但存在物理上限，且无法消除单点故障（SPOF）。</li>
+<li><strong>横向扩容（Scale Out）</strong>：在负载均衡器后挂接多台应用实例。当单机性能见顶，或业务要求高可用（不允许单机停机）时必须采用。</li>
+</ul>
+<h3 id="2-应用服务器无状态化（Stateless）"><a href="#2-应用服务器无状态化（Stateless）" class="headerlink" title="2. 应用服务器无状态化（Stateless）"></a>2. 应用服务器无状态化（Stateless）</h3><p>横向扩容的前提是<strong>应用节点本身不保留状态</strong>，任意请求打到任意实例都能得到相同结果：</p>
+<ul>
+<li><strong>会话状态外置</strong>：Session 存入 <code>Redis</code> 等共享存储，或使用带签名的无状态 Token（如 JWT）。</li>
+<li><strong>文件资产外置</strong>：用户上传的文件统一存入<strong>对象存储（如 MinIO &#x2F; 阿里云 OSS &#x2F; S3）</strong>，绝不落本地磁盘，确保节点可以随时缩容或重建。</li>
+</ul>
+<h3 id="3-负载均衡（L4-vs-L7）与高可用指标"><a href="#3-负载均衡（L4-vs-L7）与高可用指标" class="headerlink" title="3. 负载均衡（L4 vs L7）与高可用指标"></a>3. 负载均衡（L4 vs L7）与高可用指标</h3><ul>
+<li><strong>调度算法</strong>：默认采用<strong>轮询（Round Robin）</strong>；若请求耗时差异较大（如长连接、复杂报表与普通接口混杂），优先使用<strong>最少连接（Least Connections）</strong>。</li>
+<li><strong>四层（L4）vs 七层（L7）</strong>：<ul>
+<li><strong>四层负载均衡</strong>：基于 IP + 端口转发，吞吐极高、延迟低。</li>
+<li><strong>七层负载均衡</strong>：解析 HTTP 报文，可按路径或请求头精细路由（例如 <code>/api/*</code> 转往业务集群，<code>/images/*</code> 转往静态资源或对象存储）。</li>
+</ul>
+</li>
+<li><strong>消除单点</strong>：配置健康检查自动摘除异常节点；负载均衡器本身主备&#x2F;多活部署；跨可用区（Multi-AZ）容灾。</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th align="center">可用性等级（SLA）</th>
+<th align="left">年度允许最大停机时间</th>
+<th align="left">常见架构形态</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="center"><code>99.9%</code></td>
+<td align="left">约 <strong>8.8 小时 &#x2F; 年</strong></td>
+<td align="left">单可用区多实例 + 主从切换</td>
+</tr>
+<tr>
+<td align="center"><code>99.99%</code></td>
+<td align="left">约 <strong>53 分钟 &#x2F; 年</strong></td>
+<td align="left">跨可用区多活 + 自动故障转移</td>
+</tr>
+</tbody></table>
+<h3 id="4-架构估算必备数字基准"><a href="#4-架构估算必备数字基准" class="headerlink" title="4. 架构估算必备数字基准"></a>4. 架构估算必备数字基准</h3><ul>
+<li><strong>QPS 估算</strong>：每天 100 万次请求 ≈ 平均 <code>12 QPS</code>；但容量规划必须按<strong>峰值（通常是均值的 3~10 倍）</strong>设计。</li>
+<li><strong>延迟数量级</strong>：内存读取 <code>~100 ns</code> &lt; 数据中心内网往返 <code>~0.5 ms</code> &lt; 机械磁盘寻道 <code>~10 ms</code>（比内存慢约 10 万倍） &lt; 跨洲网络往返 <code>~150 ms</code>。</li>
+</ul>
+<hr>
+<h2 id="二、缓存策略：用空间换时间，防住击穿与雪崩"><a href="#二、缓存策略：用空间换时间，防住击穿与雪崩" class="headerlink" title="二、缓存策略：用空间换时间，防住击穿与雪崩"></a>二、缓存策略：用空间换时间，防住击穿与雪崩</h2><p><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="/images/system-design-one-chart/02-cache.jpg" alt="系统设计 2/5：缓存"></p>
+<h3 id="1-什么该缓存，什么不该缓存？"><a href="#1-什么该缓存，什么不该缓存？" class="headerlink" title="1. 什么该缓存，什么不该缓存？"></a>1. 什么该缓存，什么不该缓存？</h3><ul>
+<li><strong>适合缓存</strong>：读多写少、变化频率低或计算代价高的数据（用户基础资料、系统配置、复杂聚合报表）。</li>
+<li><strong>不适合缓存</strong>：账户余额、扣减库存等强实时、强一致数据（或需配合分布式锁与数据库事务兜底）。<strong>核心指标是缓存命中率</strong>。</li>
+</ul>
+<h3 id="2-三种经典读写策略对比"><a href="#2-三种经典读写策略对比" class="headerlink" title="2. 三种经典读写策略对比"></a>2. 三种经典读写策略对比</h3><table>
+<thead>
+<tr>
+<th align="left">策略</th>
+<th align="left">写入流程</th>
+<th align="left">读取流程</th>
+<th align="left">优缺点与适用场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>旁路缓存（Cache-Aside）</strong></td>
+<td align="left">更新 DB 后<strong>删除缓存键</strong>（非直接更新）</td>
+<td align="left">先读缓存，未命中读 DB 并回填（带 TTL）</td>
+<td align="left"><strong>默认首选</strong>，减少并发读写覆盖导致的脏数据</td>
+</tr>
+<tr>
+<td align="left"><strong>直写缓存（Write-Through）</strong></td>
+<td align="left">同步写入缓存与 DB</td>
+<td align="left">直接读缓存</td>
+<td align="left">数据较新，但写入延迟翻倍</td>
+</tr>
+<tr>
+<td align="left"><strong>回写缓存（Write-Back）</strong></td>
+<td align="left">只写缓存，异步批量刷 DB</td>
+<td align="left">直接读缓存</td>
+<td align="left">写吞吐极高，但节点宕机有丢数据风险</td>
+</tr>
+</tbody></table>
+<div class="mermaid-wrap"><pre class="mermaid-src" hidden>
+flowchart LR
+    C[客户端请求] --&gt;|1. 查询| R[(Redis 缓存)]
+    R --&gt;|命中 Hit| C
+    R --&gt;|未命中 Miss| L{加互斥锁防击穿}
+    L --&gt;|获取锁| DB[(数据库)]
+    DB --&gt;|2. 读取并回填 TTL+随机抖动| R
+    W[写入&#x2F;更新请求] --&gt;|1. 先更新数据库| DB
+    W --&gt;|2. 删除对应缓存键| R
+</pre></div>
+
+<h3 id="3-淘汰策略、故障防护与-CDN"><a href="#3-淘汰策略、故障防护与-CDN" class="headerlink" title="3. 淘汰策略、故障防护与 CDN"></a>3. 淘汰策略、故障防护与 CDN</h3><ul>
+<li><strong>TTL 与淘汰算法</strong>：<code>TTL</code> 越短数据越新但命中率越低；默认采用 **<code>LRU</code>**（淘汰最近最少使用），若少数热点 Key 长期高频访问则选 **<code>LFU</code>**（淘汰频率最低）。</li>
+<li><strong>三大典型风险与解法</strong>：<ol>
+<li><strong>缓存击穿</strong>：热点 Key 过期瞬间大量请求打穿至 DB → <strong>单请求互斥锁重建 + TTL 叠加随机抖动（Jitter）</strong>。</li>
+<li><strong>冷启动 &#x2F; 雪崩</strong>：缓存重启或大面积同时过期 → <strong>分批随机 TTL + 预热脚本 + 熔断保护</strong>。</li>
+<li><strong>数据陈旧</strong>：短时间可容忍，关键写操作采用“更新 DB + 删缓存”。</li>
+</ol>
+</li>
+<li><strong>CDN 边缘分发</strong>：将图片、JS、CSS 推至离用户最近的边缘节点。带内容哈希的静态资源（如 <code>app.3f9a.js</code>）可设为超长缓存；HTML 首页等高频更新文件缩短 TTL 或发布时主动刷新。</li>
+</ul>
+<p><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="/images/system-design-one-chart/cache-and-traffic-flow.jpg" alt="旁路缓存防护与流量高峰四道防线"></p>
+<hr>
+<h2 id="三、数据库选型与索引：SQL-优先与并发控制"><a href="#三、数据库选型与索引：SQL-优先与并发控制" class="headerlink" title="三、数据库选型与索引：SQL 优先与并发控制"></a>三、数据库选型与索引：SQL 优先与并发控制</h2><p><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="/images/system-design-one-chart/03-database.jpg" alt="系统设计 3/5：数据库"></p>
+<h3 id="1-选型铁律：从-SQL-开始，有明确理由再引入-NoSQL"><a href="#1-选型铁律：从-SQL-开始，有明确理由再引入-NoSQL" class="headerlink" title="1. 选型铁律：从 SQL 开始，有明确理由再引入 NoSQL"></a>1. 选型铁律：从 SQL 开始，有明确理由再引入 NoSQL</h3><p>关系型数据库（MySQL &#x2F; PostgreSQL）具备<strong>固定 Schema、ACID 事务、外键约束与灵活的关联查询能力</strong>，能够覆盖绝大多数业务。仅当遇到“海量简单 Key-Value 查找、高度动态的字段结构、超高吞吐写入或复杂图关系遍历”时，再引入对应的 NoSQL：</p>
+<table>
+<thead>
+<tr>
+<th align="left">NoSQL 类型</th>
+<th align="left">代表产品</th>
+<th align="left">核心优势与典型场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>键值型（Key-Value）</strong></td>
+<td align="left"><code>Redis</code>、<code>DynamoDB</code></td>
+<td align="left">亚毫秒级按键读写；适合缓存、Session、分布式锁、排行榜</td>
+</tr>
+<tr>
+<td align="left"><strong>文档型（Document）</strong></td>
+<td align="left"><code>MongoDB</code></td>
+<td align="left">类 JSON 灵活结构；适合半结构化配置、内容管理、日志归档</td>
+</tr>
+<tr>
+<td align="left"><strong>宽列型（Wide-Column）</strong></td>
+<td align="left"><code>Cassandra</code></td>
+<td align="left">超高写入吞吐，按已知分区键快速读取；适合时序数据、聊天消息</td>
+</tr>
+<tr>
+<td align="left"><strong>图数据库（Graph）</strong></td>
+<td align="left"><code>Neo4j</code></td>
+<td align="left">原生存储节点与边关系；适合社交好友链、风控反欺诈、知识图谱</td>
+</tr>
+</tbody></table>
+<h3 id="2-B-Tree-索引原则与联合索引"><a href="#2-B-Tree-索引原则与联合索引" class="headerlink" title="2. B+Tree 索引原则与联合索引"></a>2. B+Tree 索引原则与联合索引</h3><ul>
+<li>索引本质是有序的 <strong>B+Tree 查找结构</strong>，能避免全表扫描，但会占用额外磁盘空间并降低 <code>INSERT/UPDATE/DELETE</code> 写入速度。</li>
+<li><strong>联合索引最左前缀原则</strong>：若建立联合索引 <code>(country, city)</code>，则 <code>WHERE country = ?</code> 与 <code>WHERE country = ? AND city = ?</code> 均可命中索引；但单独查询 <code>WHERE city = ?</code> <strong>无法命中</strong>。</li>
+<li>围绕高频 <code>WHERE</code> 筛选、<code>JOIN</code> 关联与 <code>ORDER BY</code> 排序字段建索引，并养成用 <strong><code>EXPLAIN</code></strong> 检查执行计划的习惯。</li>
+</ul>
+<h3 id="3-ACID-事务与并发抢占控制"><a href="#3-ACID-事务与并发抢占控制" class="headerlink" title="3. ACID 事务与并发抢占控制"></a>3. ACID 事务与并发抢占控制</h3><p>事务确保多步操作满足原子性（A）、一致性（C）、隔离性（I）、持久性（D）——要么全成功，要么全回滚。面对高并发资源抢占（如扣减最后一件库存）：</p>
+<ul>
+<li><strong>悲观锁（行锁 <code>SELECT ... FOR UPDATE</code>）</strong>：适合冲突概率极高的短事务，直接串行化保护。</li>
+<li><strong>乐观锁（版本号 &#x2F; CAS 检查）</strong>：<code>UPDATE ... SET stock = stock - 1, version = version + 1 WHERE id = ? AND version = ?</code>，适合读多写少、冲突较少的场景。</li>
+</ul>
+<hr>
+<h2 id="四、数据扩展：读写分离、分片与一致性哈希"><a href="#四、数据扩展：读写分离、分片与一致性哈希" class="headerlink" title="四、数据扩展：读写分离、分片与一致性哈希"></a>四、数据扩展：读写分离、分片与一致性哈希</h2><p><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="/images/system-design-one-chart/04-data-scaling.jpg" alt="系统设计 4/5：数据扩展"></p>
+<h3 id="1-主从复制与读写分离"><a href="#1-主从复制与读写分离" class="headerlink" title="1. 主从复制与读写分离"></a>1. 主从复制与读写分离</h3><ul>
+<li><strong>架构模式</strong>：主库（Master）承接全部写入并同步至从库（Slave），读请求分摊给多个从库；主库宕机时由从库晋升接管（注意：异步复制在极端宕机下可能丢失最后几条写入）。</li>
+<li><strong>复制延迟应对</strong>：主从同步通常有数毫秒到数秒延迟。若用户“刚保存配置，刷新页面却读到旧值”，可在<strong>写入后的一小段窗口期内，强制将该用户自己的读请求路由到主库</strong>。</li>
+</ul>
+<h3 id="2-水平分片（Sharding）"><a href="#2-水平分片（Sharding）" class="headerlink" title="2. 水平分片（Sharding）"></a>2. 水平分片（Sharding）</h3><p>当单库写入吞吐或单表数据量到达物理极限时，必须进行水平分片：</p>
+<ul>
+<li><strong>范围分片（Range）</strong>：按时间或 ID 区间切分，天然支持范围扫描，但极易产生<strong>写入热点</strong>（例如新数据全挤在最新分片）。</li>
+<li><strong>哈希分片（Hash）</strong>：数据分布均匀，但范围查询需要广播扫描所有分片。</li>
+<li><strong>分片键选择</strong>：优先选择高频查询条件（如 <code>tenant_id</code>、<code>user_id</code>），尽量让单次请求落在<strong>单个分片</strong>内，<strong>避免跨分片 JOIN 与分布式事务</strong>。</li>
+</ul>
+<h3 id="3-一致性哈希（Consistent-Hashing）"><a href="#3-一致性哈希（Consistent-Hashing）" class="headerlink" title="3. 一致性哈希（Consistent Hashing）"></a>3. 一致性哈希（Consistent Hashing）</h3><p>传统取模 <code>hash(key) % N</code> 在节点扩缩容（如 4 台扩到 5 台）时会导致约 <strong>80%</strong> 的键失效迁移，引发缓存雪崩或大规模数据重平衡。</p>
+<div class="mermaid-wrap"><pre class="mermaid-src" hidden>
+flowchart LR
+    H0[&quot;传统取模: hash(key) % N&quot;] --&gt;|4台扩5台| M0[&quot;约 80% 键需迁移 ✘&quot;]
+    H1[&quot;一致性哈希环 + 虚拟节点&quot;] --&gt;|4台扩5台| M1[&quot;仅迁移约 1&#x2F;N (20%) 键 ✔&quot;]
+    CAP[&quot;网络分区 (P) 发生时&quot;] --&gt;|强一致优先| CP[&quot;CP 系统: 支付 &#x2F; 账务 &#x2F; 归档校验&quot;]
+    CAP --&gt;|高可用优先| AP[&quot;AP 系统: 信息流 &#x2F; 点赞 &#x2F; 浏览量 (最终一致)&quot;]
+</pre></div>
+
+<p>一致性哈希将节点与 Key 映射到同一个闭合哈希环上，新增 1 台节点仅影响顺时针相邻的一小段区间（约 <code>1/N</code> 迁移量）；再通过为每个物理节点分配多个<strong>虚拟节点</strong>，彻底解决节点数较少时的数据倾斜问题。</p>
+<h3 id="4-CAP-定理与最终一致性"><a href="#4-CAP-定理与最终一致性" class="headerlink" title="4. CAP 定理与最终一致性"></a>4. CAP 定理与最终一致性</h3><p>当分布式系统发生网络分区（P）时，只能在<strong>一致性（C）</strong>与<strong>可用性（A）</strong>之间二选一：</p>
+<ul>
+<li><strong>CP 模型</strong>：宁可拒绝部分请求，绝不返回过期或不一致数据（金融支付、库存扣减、核心电子归档校验）。</li>
+<li><strong>AP 模型</strong>：优先保证服务持续响应，允许短时数据陈旧，后台异步同步达到<strong>最终一致性</strong>（信息流、点赞数、文章阅读量）。</li>
+</ul>
+<hr>
+<h2 id="五、流量高峰治理：守住系统最后四道防线"><a href="#五、流量高峰治理：守住系统最后四道防线" class="headerlink" title="五、流量高峰治理：守住系统最后四道防线"></a>五、流量高峰治理：守住系统最后四道防线</h2><p><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="/images/system-design-one-chart/05-traffic-peak.jpg" alt="系统设计 5/5：流量高峰"></p>
+<p>面对突发流量或下游依赖故障，单靠扩容来不及响应，必须依赖四道治理防线：</p>
+<ol>
+<li><strong>入口限流保护（Rate Limiting）</strong><ul>
+<li>按用户、API Key 或 IP 在时间窗口内限流；常用<strong>令牌桶算法</strong>（允许短时合法突发流量，同时平滑长期平均速率）。</li>
+<li>触发限流后返回标准状态码 <strong><code>HTTP 429 Too Many Requests</code></strong> 并附带 <code>Retry-After</code> 响应头；集群模式下限流计数器统一托管在 <code>Redis</code>。</li>
+</ul>
+</li>
+<li><strong>消息队列异步削峰（MQ）</strong><ul>
+<li>在“请求接收”与“重逻辑执行”之间接入队列（如 Kafka &#x2F; RabbitMQ &#x2F; RocketMQ），API 接收后立即返回，后台 Worker 按可控速率拉取消费。</li>
+<li>非常适合视频转码、报表导出、邮件群发、大批量数据清洗等耗时任务，并可根据队列堆积长度动态扩缩 Worker。</li>
+</ul>
+</li>
+<li><strong>幂等性与死信队列（Idempotency &amp; DLQ）</strong><ul>
+<li>绝大多数消息队列只保证“至少一次（At-least-once）”投递，必须假设消息会被重复消费。</li>
+<li><strong>幂等性设计</strong>：每次请求&#x2F;任务携带唯一<strong>幂等键（Idempotency Key）</strong>，消费前查重，已处理过则直接跳过。</li>
+<li>超过最大重试次数仍失败的消息转入<strong>死信队列（DLQ）</strong>，隔离异常数据并留痕告警，便于人工排查或补偿重放。</li>
+</ul>
+</li>
+<li><strong>智能重试、熔断与降级</strong><ul>
+<li><strong>退避 + 抖动重试</strong>：仅对可恢复异常（超时、<code>503</code>）重试，绝不重试 <code>400</code> 等客户端错误；采用<strong>指数退避</strong>（<code>1s → 2s → 4s → 8s</code>）+ <strong>随机抖动（Jitter）</strong>防止大量客户端同时重连引发惊群效应；所有外部 RPC&#x2F;HTTP 调用必须设置明确超时。</li>
+<li><strong>熔断器（Circuit Breaker）</strong>：下游连续失败达到阈值时快速断开调用（Open 状态），避免线程池被拖垮引发雪崩。</li>
+<li><strong>服务降级（Degradation）</strong>：高峰期或故障时主动关闭非核心功能（如实时统计、推荐位），返回兜底缓存或简化结果，全力保住主链路可用。</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="六、实战落地对照：以“档案管理系统”为例"><a href="#六、实战落地对照：以“档案管理系统”为例" class="headerlink" title="六、实战落地对照：以“档案管理系统”为例"></a>六、实战落地对照：以“档案管理系统”为例</h2><p>把上述五大架构模块放到一个典型的业务系统（例如：<strong>高并发档案管理系统</strong>）中，每条设计原则都能直接对应到具体的工程落地方案：</p>
+<table>
+<thead>
+<tr>
+<th align="left">业务痛点 &#x2F; 架构难题</th>
+<th align="left">对应的系统设计原则</th>
+<th align="left">落地工程方案</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="left"><strong>档案电子原件在多节点部署下无法共享访问</strong></td>
+<td align="left">应用无状态化（01 扩容）</td>
+<td align="left">应用服务器保持无状态、不落本地盘，PDF&#x2F;扫描件等档案原件统一存入 <strong>MinIO &#x2F; OSS 对象存储</strong>，数据库仅保留档案元数据与文件校验摘要</td>
+</tr>
+<tr>
+<td align="left"><strong>全宗目录树、分类字典高频查询拖慢数据库</strong></td>
+<td align="left">旁路缓存 + 防击穿（02 缓存）</td>
+<td align="left">引入 <strong>Redis Cache-Aside</strong> 缓存目录与字典数据，目录调整时删除对应缓存键；热点全宗节点加互斥锁 + 随机 TTL 抖动防止过期击穿</td>
+</tr>
+<tr>
+<td align="left"><strong>千万级档案台账检索慢、刚归档却查不到</strong></td>
+<td align="left">联合索引 + 读写分离（03&#x2F;04 数据）</td>
+<td align="left">围绕高频检索条件建 <code>(archive_year, category_id, status)</code> 联合索引并用 <code>EXPLAIN</code> 调优；列表查询走从库，用户刚提交归档后的短时间窗口内强制读主库</td>
+</tr>
+<tr>
+<td align="left"><strong>集中移交&#x2F;批量归档高峰期并发冲突或重复入库</strong></td>
+<td align="left">MQ 削峰 + 幂等 + DLQ（05 流量）</td>
+<td align="left">批量归档、OCR 识别与格式转换进入 <strong>消息队列</strong>异步削峰；按档案编号生成<strong>幂等键</strong>防止重复建档；异常任务转入<strong>死信队列</strong>隔离并支持人工重试</td>
+</tr>
+</tbody></table>
+<hr>
+<h2 id="✅-架构设计自检-Checklist"><a href="#✅-架构设计自检-Checklist" class="headerlink" title="✅ 架构设计自检 Checklist"></a>✅ 架构设计自检 Checklist</h2><p>在做技术方案评审或系统重构时，可以用这 5 个问题快速扫一遍自己的设计：</p>
+<ol>
+<li><strong>单点</strong>：去掉任意一台应用服务器或负载均衡器，系统还能正常对外服务吗？</li>
+<li><strong>缓存</strong>：热点 Key 同时过期或缓存整体重启时，数据库扛得住吗？</li>
+<li><strong>索引与读写</strong>：核心查询走对联合索引了吗？写后立刻读会不会因为主从延迟读到旧值？</li>
+<li><strong>分片</strong>：如果单表写入量翻 10 倍，按什么分片键切分能避免跨分片查询？</li>
+<li><strong>兜底</strong>：上游流量突增 5 倍或下游接口超时时，限流、异步队列、幂等和降级开关都就位了吗？</li>
+</ol>
+</article><div class="post-copyright"><div class="copyright-cc-box"><i class="anzhiyufont anzhiyu-icon-copyright"></i></div><div class="post-copyright__author_box"><a class="post-copyright__author_img" href="/" title="头像"><img class="post-copyright__author_img_back" src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="/img/avatar.png" title="头像" alt="头像"><img class="post-copyright__author_img_front" src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="/img/avatar.png" title="头像" alt="头像"></a><div class="post-copyright__author_name">kikock</div><div class="post-copyright__author_desc"></div></div><div class="post-copyright__post__info"><a class="post-copyright__original" title="该文章为原创文章，注意版权协议" href="https://home.34462958.xyz/2026/11/30/2026-11-30-system-design-one-chart/">原创</a><a class="post-copyright-title"><span onclick="rm.copyPageUrl('https://home.34462958.xyz/2026/11/30/2026-11-30-system-design-one-chart/')">一图流学习系统设计：从架构扩容、缓存数据库到高并发流量治理</span></a></div><div class="post-tools" id="post-tools"><div class="post-tools-left"><div class="rewardLeftButton"></div><div class="shareRight"></div></div></div><div class="post-copyright__notice"><span class="post-copyright-info">本博客所有文章除特別聲明外，均採用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 許可協議。轉載請註明來自 <a href="https://home.34462958.xyz" target="_blank">不抽烟的🐇</a>！</span></div></div><div class="post-tools-right"><div class="tag_share"><div class="post-meta__box"><div class="post-meta__box__category-list"><a class="post-meta__box__categoryes" href="/categories/%E6%9E%B6%E6%9E%84%E8%AE%BE%E8%AE%A1/"><span class="categoryes-punctuation"> <i class="anzhiyufont anzhiyu-icon-inbox"></i></span>架构设计<span class="categoryesPageCount">1</span></a><a class="post-meta__box__categoryes" href="/categories/%E6%9E%B6%E6%9E%84%E8%AE%BE%E8%AE%A1/%E5%90%8E%E7%AB%AF%E5%BC%80%E5%8F%91/"><span class="categoryes-punctuation"> <i class="anzhiyufont anzhiyu-icon-inbox"></i></span>后端开发<span class="categoryesPageCount">1</span></a></div><div class="post-meta__box__tag-list"><a class="post-meta__box__tags" href="/tags/%E7%B3%BB%E7%BB%9F%E8%AE%BE%E8%AE%A1/"><span class="tags-punctuation"> <i class="anzhiyufont anzhiyu-icon-tag"></i></span>系统设计<span class="tagsPageCount">1</span></a><a class="post-meta__box__tags" href="/tags/%E5%90%8E%E7%AB%AF%E6%9E%B6%E6%9E%84/"><span class="tags-punctuation"> <i class="anzhiyufont anzhiyu-icon-tag"></i></span>后端架构<span class="tagsPageCount">1</span></a><a class="post-meta__box__tags" href="/tags/%E9%AB%98%E5%B9%B6%E5%8F%91/"><span class="tags-punctuation"> <i class="anzhiyufont anzhiyu-icon-tag"></i></span>高并发<span class="tagsPageCount">1</span></a><a class="post-meta__box__tags" href="/tags/%E7%BC%93%E5%AD%98/"><span class="tags-punctuation"> <i class="anzhiyufont anzhiyu-icon-tag"></i></span>缓存<span class="tagsPageCount">1</span></a><a class="post-meta__box__tags" href="/tags/%E5%88%86%E5%B8%83%E5%BC%8F/"><span class="tags-punctuation"> <i class="anzhiyufont anzhiyu-icon-tag"></i></span>分布式<span class="tagsPageCount">1</span></a><a class="post-meta__box__tags" href="/tags/%E4%B8%80%E5%9B%BE%E6%B5%81/"><span class="tags-punctuation"> <i class="anzhiyufont anzhiyu-icon-tag"></i></span>一图流<span class="tagsPageCount">1</span></a></div></div></div></div><nav class="pagination-post" id="pagination"><div class="prev-post pull-full"><a href="/2026/11/25/linux-20days-challenge/linux-20days-overview/"><img class="prev-cover" src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="https://api.btstu.cn/sjbz/?lx=dongman&amp;_r_=d7d9259f-261d-7fe9-2346-8efa70d8c2d3" onerror="onerror=null;src='/img/404.webp'" alt="cover of previous post"><div class="pagination-info"><div class="label">上一篇</div><div class="prev_info">【Linux 20天实战挑战·总览】从零掌握远程 Linux 服务器运维：学习路径与全系列索引</div></div></a></div></nav></div><div class="aside-content" id="aside-content"><div class="card-widget card-info"><div class="card-content"><div class="author-info__sayhi" id="author-info__sayhi" onclick="anzhiyu.changeSayHelloText()"></div><div class="author-info-avatar"><img class="avatar-img" src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="/img/avatar.png" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/><div class="author-status"><img class="g-status" src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="/img/statusImg.png" alt="status"/></div></div><div class="author-info__description">疑難問題，玄學解釋大師。</div><div class="author-info__bottom-group"><a class="author-info__bottom-group-left" href="/"><h1 class="author-info__name">kikock</h1><div class="author-info__desc"></div></a><div class="card-info-social-icons is-center"><a class="social-icon faa-parent animated-hover" href="https://github.com/kikock" target="_blank" title="Github"><i class="anzhiyufont anzhiyu-icon-github"></i></a></div></div></div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="anzhiyufont anzhiyu-icon-bars"></i><span>文章目錄</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%F0%9F%97%BA%EF%B8%8F-%E4%B8%80%E5%9B%BE%E6%B5%81%E5%85%A8%E6%99%AF%E5%AF%BC%E8%A7%88"><span class="toc-number">1.</span> <span class="toc-text">🗺️ 一图流全景导览</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E6%89%A9%E5%AE%B9%E4%B8%8E%E9%AB%98%E5%8F%AF%E7%94%A8%EF%BC%9A%E5%85%88%E6%8A%8A%E5%9C%B0%E5%9F%BA%E6%89%93%E7%89%A2"><span class="toc-number">2.</span> <span class="toc-text">一、扩容与高可用：先把地基打牢</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E5%85%88%E7%BA%B5%E5%90%91%E6%89%A9%E5%AE%B9%EF%BC%8C%E5%86%8D%E6%A8%AA%E5%90%91%E6%89%A9%E5%AE%B9"><span class="toc-number">2.1.</span> <span class="toc-text">1. 先纵向扩容，再横向扩容</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E5%BA%94%E7%94%A8%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%97%A0%E7%8A%B6%E6%80%81%E5%8C%96%EF%BC%88Stateless%EF%BC%89"><span class="toc-number">2.2.</span> <span class="toc-text">2. 应用服务器无状态化（Stateless）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E8%B4%9F%E8%BD%BD%E5%9D%87%E8%A1%A1%EF%BC%88L4-vs-L7%EF%BC%89%E4%B8%8E%E9%AB%98%E5%8F%AF%E7%94%A8%E6%8C%87%E6%A0%87"><span class="toc-number">2.3.</span> <span class="toc-text">3. 负载均衡（L4 vs L7）与高可用指标</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-%E6%9E%B6%E6%9E%84%E4%BC%B0%E7%AE%97%E5%BF%85%E5%A4%87%E6%95%B0%E5%AD%97%E5%9F%BA%E5%87%86"><span class="toc-number">2.4.</span> <span class="toc-text">4. 架构估算必备数字基准</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81%E7%BC%93%E5%AD%98%E7%AD%96%E7%95%A5%EF%BC%9A%E7%94%A8%E7%A9%BA%E9%97%B4%E6%8D%A2%E6%97%B6%E9%97%B4%EF%BC%8C%E9%98%B2%E4%BD%8F%E5%87%BB%E7%A9%BF%E4%B8%8E%E9%9B%AA%E5%B4%A9"><span class="toc-number">3.</span> <span class="toc-text">二、缓存策略：用空间换时间，防住击穿与雪崩</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E4%BB%80%E4%B9%88%E8%AF%A5%E7%BC%93%E5%AD%98%EF%BC%8C%E4%BB%80%E4%B9%88%E4%B8%8D%E8%AF%A5%E7%BC%93%E5%AD%98%EF%BC%9F"><span class="toc-number">3.1.</span> <span class="toc-text">1. 什么该缓存，什么不该缓存？</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E4%B8%89%E7%A7%8D%E7%BB%8F%E5%85%B8%E8%AF%BB%E5%86%99%E7%AD%96%E7%95%A5%E5%AF%B9%E6%AF%94"><span class="toc-number">3.2.</span> <span class="toc-text">2. 三种经典读写策略对比</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E6%B7%98%E6%B1%B0%E7%AD%96%E7%95%A5%E3%80%81%E6%95%85%E9%9A%9C%E9%98%B2%E6%8A%A4%E4%B8%8E-CDN"><span class="toc-number">3.3.</span> <span class="toc-text">3. 淘汰策略、故障防护与 CDN</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81%E6%95%B0%E6%8D%AE%E5%BA%93%E9%80%89%E5%9E%8B%E4%B8%8E%E7%B4%A2%E5%BC%95%EF%BC%9ASQL-%E4%BC%98%E5%85%88%E4%B8%8E%E5%B9%B6%E5%8F%91%E6%8E%A7%E5%88%B6"><span class="toc-number">4.</span> <span class="toc-text">三、数据库选型与索引：SQL 优先与并发控制</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E9%80%89%E5%9E%8B%E9%93%81%E5%BE%8B%EF%BC%9A%E4%BB%8E-SQL-%E5%BC%80%E5%A7%8B%EF%BC%8C%E6%9C%89%E6%98%8E%E7%A1%AE%E7%90%86%E7%94%B1%E5%86%8D%E5%BC%95%E5%85%A5-NoSQL"><span class="toc-number">4.1.</span> <span class="toc-text">1. 选型铁律：从 SQL 开始，有明确理由再引入 NoSQL</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-B-Tree-%E7%B4%A2%E5%BC%95%E5%8E%9F%E5%88%99%E4%B8%8E%E8%81%94%E5%90%88%E7%B4%A2%E5%BC%95"><span class="toc-number">4.2.</span> <span class="toc-text">2. B+Tree 索引原则与联合索引</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-ACID-%E4%BA%8B%E5%8A%A1%E4%B8%8E%E5%B9%B6%E5%8F%91%E6%8A%A2%E5%8D%A0%E6%8E%A7%E5%88%B6"><span class="toc-number">4.3.</span> <span class="toc-text">3. ACID 事务与并发抢占控制</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81%E6%95%B0%E6%8D%AE%E6%89%A9%E5%B1%95%EF%BC%9A%E8%AF%BB%E5%86%99%E5%88%86%E7%A6%BB%E3%80%81%E5%88%86%E7%89%87%E4%B8%8E%E4%B8%80%E8%87%B4%E6%80%A7%E5%93%88%E5%B8%8C"><span class="toc-number">5.</span> <span class="toc-text">四、数据扩展：读写分离、分片与一致性哈希</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E4%B8%BB%E4%BB%8E%E5%A4%8D%E5%88%B6%E4%B8%8E%E8%AF%BB%E5%86%99%E5%88%86%E7%A6%BB"><span class="toc-number">5.1.</span> <span class="toc-text">1. 主从复制与读写分离</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E6%B0%B4%E5%B9%B3%E5%88%86%E7%89%87%EF%BC%88Sharding%EF%BC%89"><span class="toc-number">5.2.</span> <span class="toc-text">2. 水平分片（Sharding）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E4%B8%80%E8%87%B4%E6%80%A7%E5%93%88%E5%B8%8C%EF%BC%88Consistent-Hashing%EF%BC%89"><span class="toc-number">5.3.</span> <span class="toc-text">3. 一致性哈希（Consistent Hashing）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-CAP-%E5%AE%9A%E7%90%86%E4%B8%8E%E6%9C%80%E7%BB%88%E4%B8%80%E8%87%B4%E6%80%A7"><span class="toc-number">5.4.</span> <span class="toc-text">4. CAP 定理与最终一致性</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81%E6%B5%81%E9%87%8F%E9%AB%98%E5%B3%B0%E6%B2%BB%E7%90%86%EF%BC%9A%E5%AE%88%E4%BD%8F%E7%B3%BB%E7%BB%9F%E6%9C%80%E5%90%8E%E5%9B%9B%E9%81%93%E9%98%B2%E7%BA%BF"><span class="toc-number">6.</span> <span class="toc-text">五、流量高峰治理：守住系统最后四道防线</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AD%E3%80%81%E5%AE%9E%E6%88%98%E8%90%BD%E5%9C%B0%E5%AF%B9%E7%85%A7%EF%BC%9A%E4%BB%A5%E2%80%9C%E6%A1%A3%E6%A1%88%E7%AE%A1%E7%90%86%E7%B3%BB%E7%BB%9F%E2%80%9D%E4%B8%BA%E4%BE%8B"><span class="toc-number">7.</span> <span class="toc-text">六、实战落地对照：以“档案管理系统”为例</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E2%9C%85-%E6%9E%B6%E6%9E%84%E8%AE%BE%E8%AE%A1%E8%87%AA%E6%A3%80-Checklist"><span class="toc-number">8.</span> <span class="toc-text">✅ 架构设计自检 Checklist</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="anzhiyufont anzhiyu-icon-history"></i><span>最近发布</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/2026/11/30/2026-11-30-system-design-one-chart/" title="一图流学习系统设计：从架构扩容、缓存数据库到高并发流量治理"><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="/images/system-design-one-chart/cover.jpg" onerror="this.onerror=null;this.src='/img/404.webp'" alt="一图流学习系统设计：从架构扩容、缓存数据库到高并发流量治理"/></a><div class="content"><a class="title" href="/2026/11/30/2026-11-30-system-design-one-chart/" title="一图流学习系统设计：从架构扩容、缓存数据库到高并发流量治理">一图流学习系统设计：从架构扩容、缓存数据库到高并发流量治理</a><time datetime="2026-11-30T21:00:00.000Z" title="發表於 2026-11-30 21:00:00">2026-11-30</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/11/25/linux-20days-challenge/linux-20days-overview/" title="【Linux 20天实战挑战·总览】从零掌握远程 Linux 服务器运维：学习路径与全系列索引"><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="https://api.btstu.cn/sjbz/?lx=dongman&amp;_r_=d7d9259f-261d-7fe9-2346-8efa70d8c2d3" onerror="this.onerror=null;this.src='/img/404.webp'" alt="【Linux 20天实战挑战·总览】从零掌握远程 Linux 服务器运维：学习路径与全系列索引"/></a><div class="content"><a class="title" href="/2026/11/25/linux-20days-challenge/linux-20days-overview/" title="【Linux 20天实战挑战·总览】从零掌握远程 Linux 服务器运维：学习路径与全系列索引">【Linux 20天实战挑战·总览】从零掌握远程 Linux 服务器运维：学习路径与全系列索引</a><time datetime="2026-11-25T15:00:00.000Z" title="發表於 2026-11-25 15:00:00">2026-11-25</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/11/25/2026-11-25-cf-workers-tgbot-guide/" title="CF-Workers-TGbot：基于 Cloudflare Workers 的 Telegram Bot API 反代与轻量通知机器人实战"><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="/images/cf-workers-tgbot/cover.jpg" onerror="this.onerror=null;this.src='/img/404.webp'" alt="CF-Workers-TGbot：基于 Cloudflare Workers 的 Telegram Bot API 反代与轻量通知机器人实战"/></a><div class="content"><a class="title" href="/2026/11/25/2026-11-25-cf-workers-tgbot-guide/" title="CF-Workers-TGbot：基于 Cloudflare Workers 的 Telegram Bot API 反代与轻量通知机器人实战">CF-Workers-TGbot：基于 Cloudflare Workers 的 Telegram Bot API 反代与轻量通知机器人实战</a><time datetime="2026-11-25T12:12:00.000Z" title="發表於 2026-11-25 12:12:00">2026-11-25</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/11/16/2026-11-16-antigravity-slash-helper/" title="Antigravity Slash Helper：为 Google Antigravity IDE 打造的斜杠命令中心与智能注入扩展"><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="/images/antigravity-slash-helper/cover.png" onerror="this.onerror=null;this.src='/img/404.webp'" alt="Antigravity Slash Helper：为 Google Antigravity IDE 打造的斜杠命令中心与智能注入扩展"/></a><div class="content"><a class="title" href="/2026/11/16/2026-11-16-antigravity-slash-helper/" title="Antigravity Slash Helper：为 Google Antigravity IDE 打造的斜杠命令中心与智能注入扩展">Antigravity Slash Helper：为 Google Antigravity IDE 打造的斜杠命令中心与智能注入扩展</a><time datetime="2026-11-16T11:10:00.000Z" title="發表於 2026-11-16 11:10:00">2026-11-16</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/2026/10/29/2026-10-29-env-pilot-windows-environment-hub/" title="EnvPilot：重新定义 Windows 开发环境配置中心（环境变量 / Hosts / 网络调度）"><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="/images/env-pilot/cover.png" onerror="this.onerror=null;this.src='/img/404.webp'" alt="EnvPilot：重新定义 Windows 开发环境配置中心（环境变量 / Hosts / 网络调度）"/></a><div class="content"><a class="title" href="/2026/10/29/2026-10-29-env-pilot-windows-environment-hub/" title="EnvPilot：重新定义 Windows 开发环境配置中心（环境变量 / Hosts / 网络调度）">EnvPilot：重新定义 Windows 开发环境配置中心（环境变量 / Hosts / 网络调度）</a><time datetime="2026-10-29T13:50:00.000Z" title="發表於 2026-10-29 13:50:00">2026-10-29</time></div></div></div></div></div></div></div></main><footer id="footer"><div id="footer-wrap"><div id="workboard"><div id="runtimeTextTip"></div></div><p id="ghbdages"><a class="github-badge" target="_blank" href="https://hexo.io/" style="margin-inline:5px" data-title="博客框架为Hexo_v7.2.0" title="博客框架为Hexo_v7.2.0"><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="https://npm.elemecdn.com/anzhiyu-blog@2.1.5/img/badge/Frame-Hexo.svg" alt="博客框架为Hexo_v7.2.0"/></a><a class="github-badge" target="_blank" href="https://docs.anheyu.com/" style="margin-inline:5px" data-title="本站使用AnZhiYu主题" title="本站使用AnZhiYu主题"><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="https://npm.elemecdn.com/anzhiyu-theme-static@1.0.9/img/Theme-AnZhiYu-2E67D3.svg" alt="本站使用AnZhiYu主题"/></a><a class="github-badge" target="_blank" href="http://creativecommons.org/licenses/by-nc-sa/4.0/" style="margin-inline:5px" data-title="本站采用知识共享署名-非商业性使用-相同方式共享4.0国际许可协议进行许可" title="本站采用知识共享署名-非商业性使用-相同方式共享4.0国际许可协议进行许可"><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="https://npm.elemecdn.com/anzhiyu-blog@2.2.0/img/badge/Copyright-BY-NC-SA.svg" alt="本站采用知识共享署名-非商业性使用-相同方式共享4.0国际许可协议进行许可"/></a><a class="github-badge" target="_blank" href="https://github.com/kikock" style="margin-inline:5px" data-title="访问 kikock 的 GitHub 主页" title="访问 kikock 的 GitHub 主页"><img src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="https://img.shields.io/badge/GitHub-kikock-181717?style=flat&amp;logo=github&amp;logoColor=white" alt="访问 kikock 的 GitHub 主页"/></a></p></div><div id="footer-bar"><div class="footer-bar-links"><div class="footer-bar-left"><div id="footer-bar-tips"><div class="copyright">&copy;2024 - 2026 By <a class="footer-bar-link" href="/" title="kikock" target="_blank">kikock</a></div></div><div id="footer-type-tips"></div></div><div class="footer-bar-right"><a class="footer-bar-link" target="_blank" rel="noopener" href="https://github.com/anzhiyu-c/hexo-theme-anzhiyu" title="主题">主题</a><a class="footer-bar-link" href="/privacy/" title="隐私政策">隐私政策</a><a class="footer-bar-link" href="/terms/" title="免责声明">免责声明</a></div></div></div></footer></div><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="sidebar-site-data site-data is-center"><a href="/archives/" title="archive"><div class="headline">文章</div><div class="length-num">63</div></a><a href="/tags/" title="tag"><div class="headline">標籤</div><div class="length-num">301</div></a><a href="/categories/" title="category"><div class="headline">分類</div><div class="length-num">45</div></a></div><span class="sidebar-menu-item-title">功能</span><div class="sidebar-menu-item"><a class="darkmode_switchbutton menu-child" href="javascript:void(0);" title="顯示模式"><i class="anzhiyufont anzhiyu-icon-circle-half-stroke"></i><span>顯示模式</span></a></div><div class="back-menu-list-groups"><div class="back-menu-list-group"><div class="back-menu-list-title">网页</div><div class="back-menu-list"><a class="back-menu-item" target="_blank" rel="noopener" href="https://blog.anheyu.com/" title="博客"><img class="back-menu-item-icon" src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="/img/favicon.ico" alt="博客"/><span class="back-menu-item-text">博客</span></a></div></div><div class="back-menu-list-group"><div class="back-menu-list-title">项目</div><div class="back-menu-list"><a class="back-menu-item" target="_blank" rel="noopener" href="https://image.anheyu.com/" title="安知鱼图床"><img class="back-menu-item-icon" src= "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" onerror="this.onerror=null,this.src=&quot;/img/404.webp&quot;" data-lazy-src="https://image.anheyu.com/favicon.ico" alt="安知鱼图床"/><span class="back-menu-item-text">安知鱼图床</span></a></div></div></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="javascript:void(0);"><span> 文章</span></a><ul class="menus_item_child"><li><a class="site-page child faa-parent animated-hover" href="/archives/"><i class="anzhiyufont anzhiyu-icon-box-archive faa-tada" style="font-size: 0.9em;"></i><span> 隧道</span></a></li><li><a class="site-page child faa-parent animated-hover" href="/categories/"><i class="anzhiyufont anzhiyu-icon-shapes faa-tada" style="font-size: 0.9em;"></i><span> 分类</span></a></li><li><a class="site-page child faa-parent animated-hover" href="/tags/"><i class="anzhiyufont anzhiyu-icon-tags faa-tada" style="font-size: 0.9em;"></i><span> 标签</span></a></li></ul></div><div class="menus_item"><a class="site-page" href="javascript:void(0);"><span> 关于</span></a><ul class="menus_item_child"><li><a class="site-page child faa-parent animated-hover" href="/about/"><i class="anzhiyufont anzhiyu-icon-paper-plane faa-tada" style="font-size: 0.9em;"></i><span> 关于本人</span></a></li><li><a class="site-page child faa-parent animated-hover" href="javascript:toRandomPost()"><i class="anzhiyufont anzhiyu-icon-shoe-prints1 faa-tada" style="font-size: 0.9em;"></i><span> 随便逛逛</span></a></li></ul></div></div><span class="sidebar-menu-item-title">标签</span><div class="card-tags"><div class="item-headline"></div><div class="card-tag-cloud"><a href="/tags/AI/" style="font-size: 0.88rem;">AI<sup>7</sup></a><a href="/tags/AI-Agent/" style="font-size: 0.88rem;">AI Agent<sup>3</sup></a><a href="/tags/AI-IDE/" style="font-size: 0.88rem;">AI IDE<sup>1</sup></a><a href="/tags/Antigravity/" style="font-size: 0.88rem;">Antigravity<sup>3</sup></a><a href="/tags/Clawdbot/" style="font-size: 0.88rem;">Clawdbot<sup>3</sup></a><a href="/tags/Cloudflare-Workers/" style="font-size: 0.88rem;">Cloudflare Workers<sup>1</sup></a><a href="/tags/Content-Creation/" style="font-size: 0.88rem;">Content Creation<sup>1</sup></a><a href="/tags/DevOps/" style="font-size: 0.88rem;">DevOps<sup>2</sup></a><a href="/tags/Fluent-Design/" style="font-size: 0.88rem;">Fluent Design<sup>3</sup></a><a href="/tags/Full-Stack/" style="font-size: 0.88rem;">Full Stack<sup>1</sup></a><a href="/tags/Git/" style="font-size: 0.88rem;">Git<sup>1</sup></a><a href="/tags/Google-Antigravity/" style="font-size: 0.88rem;">Google Antigravity<sup>1</sup></a><a href="/tags/Hosts/" style="font-size: 0.88rem;">Hosts<sup>1</sup></a><a href="/tags/Java/" style="font-size: 0.88rem;">Java<sup>2</sup></a><a href="/tags/Kubernetes/" style="font-size: 0.88rem;">Kubernetes<sup>1</sup></a><a href="/tags/Kuboard/" style="font-size: 0.88rem;">Kuboard<sup>1</sup></a><a href="/tags/Linux/" style="font-size: 0.88rem;">Linux<sup>34</sup></a><a href="/tags/Rancher/" style="font-size: 0.88rem;">Rancher<sup>1</sup></a><a href="/tags/Rust/" style="font-size: 0.88rem;">Rust<sup>5</sup></a><a href="/tags/Serverless/" style="font-size: 0.88rem;">Serverless<sup>1</sup></a><a href="/tags/Slash-Commands/" style="font-size: 0.88rem;">Slash Commands<sup>1</sup></a><a href="/tags/Tauri/" style="font-size: 0.88rem;">Tauri<sup>3</sup></a><a href="/tags/Telegram-Bot/" style="font-size: 0.88rem;">Telegram Bot<sup>4</sup></a><a href="/tags/TypeScript/" style="font-size: 0.88rem;">TypeScript<sup>1</sup></a><a href="/tags/VS-Code-%E6%89%A9%E5%B1%95/" style="font-size: 0.88rem;">VS Code 扩展<sup>1</sup></a><a href="/tags/Webhook/" style="font-size: 0.88rem;">Webhook<sup>1</sup></a><a href="/tags/Windows/" style="font-size: 0.88rem;">Windows<sup>3</sup></a><a href="/tags/%E4%B8%80%E5%9B%BE%E6%B5%81/" style="font-size: 0.88rem;">一图流<sup>1</sup></a><a href="/tags/%E4%BA%91%E5%8E%9F%E7%94%9F/" style="font-size: 0.88rem;">云原生<sup>1</sup></a><a href="/tags/%E5%88%86%E5%B8%83%E5%BC%8F/" style="font-size: 0.88rem;">分布式<sup>1</sup></a><a href="/tags/%E5%8F%8D%E5%90%91%E4%BB%A3%E7%90%86/" style="font-size: 0.88rem;">反向代理<sup>1</sup></a><a href="/tags/%E5%90%8E%E7%AB%AF%E6%9E%B6%E6%9E%84/" style="font-size: 0.88rem;">后端架构<sup>1</sup></a><a href="/tags/%E5%B9%B4%E7%BB%88%E6%80%BB%E7%BB%93/" style="font-size: 0.88rem;">年终总结<sup>1</sup></a><a href="/tags/%E5%BE%AE%E6%9C%8D%E5%8A%A1/" style="font-size: 0.88rem;">微服务<sup>1</sup></a><a href="/tags/%E6%95%88%E7%8E%87%E5%B7%A5%E5%85%B7/" style="font-size: 0.88rem;">效率工具<sup>4</sup></a><a href="/tags/%E7%8E%AF%E5%A2%83%E5%8F%98%E9%87%8F/" style="font-size: 0.88rem;">环境变量<sup>1</sup></a><a href="/tags/%E7%B3%BB%E7%BB%9F%E8%AE%BE%E8%AE%A1/" style="font-size: 0.88rem;">系统设计<sup>1</sup></a><a href="/tags/%E7%BC%93%E5%AD%98/" style="font-size: 0.88rem;">缓存<sup>1</sup></a><a href="/tags/%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86/" style="font-size: 0.88rem;">网络管理<sup>1</sup></a><a href="/tags/%E9%AB%98%E5%B9%B6%E5%8F%91/" style="font-size: 0.88rem;">高并发<sup>1</sup></a></div></div><hr/></div></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="閱讀模式"><i class="anzhiyufont anzhiyu-icon-book-open"></i></button><button id="translateLink" type="button" title="簡繁轉換">繁</button><button id="darkmode" type="button" title="淺色和深色模式轉換"><i class="anzhiyufont anzhiyu-icon-circle-half-stroke"></i></button><button id="hide-aside-btn" type="button" title="單欄和雙欄切換"><i class="anzhiyufont anzhiyu-icon-arrows-left-right"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="設定"><i class="anzhiyufont anzhiyu-icon-gear"></i></button><button class="close" id="mobile-toc-button" type="button" title="目錄"><i class="anzhiyufont anzhiyu-icon-list-ul"></i></button><button id="go-up" type="button" title="回到頂部"><i class="anzhiyufont anzhiyu-icon-arrow-up"></i></button></div></div><div id="rightMenu"><div class="rightMenu-group rightMenu-small"><div class="rightMenu-item" id="menu-backward"><i class="anzhiyufont anzhiyu-icon-arrow-left"></i></div><div class="rightMenu-item" id="menu-forward"><i class="anzhiyufont anzhiyu-icon-arrow-right"></i></div><div class="rightMenu-item" id="menu-refresh"><i class="anzhiyufont anzhiyu-icon-arrow-rotate-right" style="font-size: 1rem;"></i></div><div class="rightMenu-item" id="menu-top"><i class="anzhiyufont anzhiyu-icon-arrow-up"></i></div></div><div class="rightMenu-group rightMenu-line rightMenuPlugin"><div class="rightMenu-item" id="menu-copytext"><i class="anzhiyufont anzhiyu-icon-copy"></i><span>复制选中文本</span></div><div class="rightMenu-item" id="menu-pastetext"><i class="anzhiyufont anzhiyu-icon-paste"></i><span>粘贴文本</span></div><a class="rightMenu-item" id="menu-commenttext"><i class="anzhiyufont anzhiyu-icon-comment-medical"></i><span>引用到评论</span></a><div class="rightMenu-item" id="menu-newwindow"><i class="anzhiyufont anzhiyu-icon-window-restore"></i><span>新窗口打开</span></div><div class="rightMenu-item" id="menu-copylink"><i class="anzhiyufont anzhiyu-icon-link"></i><span>复制链接地址</span></div><div class="rightMenu-item" id="menu-copyimg"><i class="anzhiyufont anzhiyu-icon-images"></i><span>复制此图片</span></div><div class="rightMenu-item" id="menu-downloadimg"><i class="anzhiyufont anzhiyu-icon-download"></i><span>下载此图片</span></div><div class="rightMenu-item" id="menu-newwindowimg"><i class="anzhiyufont anzhiyu-icon-window-restore"></i><span>新窗口打开图片</span></div><div class="rightMenu-item" id="menu-search"><i class="anzhiyufont anzhiyu-icon-magnifying-glass"></i><span>站内搜索</span></div><div class="rightMenu-item" id="menu-searchBaidu"><i class="anzhiyufont anzhiyu-icon-magnifying-glass"></i><span>百度搜索</span></div><div class="rightMenu-item" id="menu-music-toggle"><i class="anzhiyufont anzhiyu-icon-play"></i><span>播放音乐</span></div><div class="rightMenu-item" id="menu-music-back"><i class="anzhiyufont anzhiyu-icon-backward"></i><span>切换到上一首</span></div><div class="rightMenu-item" id="menu-music-forward"><i class="anzhiyufont anzhiyu-icon-forward"></i><span>切换到下一首</span></div><div class="rightMenu-item" id="menu-music-playlist" onclick="window.open(&quot;https://y.qq.com/n/ryqq/playlist/8802438608&quot;, &quot;_blank&quot;);" style="display: none;"><i class="anzhiyufont anzhiyu-icon-radio"></i><span>查看所有歌曲</span></div><div class="rightMenu-item" id="menu-music-copyMusicName"><i class="anzhiyufont anzhiyu-icon-copy"></i><span>复制歌名</span></div></div><div class="rightMenu-group rightMenu-line rightMenuOther"><a class="rightMenu-item menu-link" id="menu-randomPost"><i class="anzhiyufont anzhiyu-icon-shuffle"></i><span>随便逛逛</span></a><a class="rightMenu-item menu-link" href="/categories/"><i class="anzhiyufont anzhiyu-icon-cube"></i><span>博客分类</span></a><a class="rightMenu-item menu-link" href="/tags/"><i class="anzhiyufont anzhiyu-icon-tags"></i><span>文章标签</span></a></div><div class="rightMenu-group rightMenu-line rightMenuOther"><a class="rightMenu-item" id="menu-copy" href="javascript:void(0);"><i class="anzhiyufont anzhiyu-icon-copy"></i><span>复制地址</span></a><a class="rightMenu-item" id="menu-commentBarrage" href="javascript:void(0);"><i class="anzhiyufont anzhiyu-icon-message"></i><span class="menu-commentBarrage-text">关闭热评</span></a><a class="rightMenu-item" id="menu-darkmode" href="javascript:void(0);"><i class="anzhiyufont anzhiyu-icon-circle-half-stroke"></i><span class="menu-darkmode-text">深色模式</span></a><a class="rightMenu-item" id="menu-translate" href="javascript:void(0);"><i class="anzhiyufont anzhiyu-icon-language"></i><span>轉為繁體</span></a></div></div><div id="rightmenu-mask"></div><div><script src="/js/utils.js"></script><script src="/js/main.js"></script><script src="/js/tw_cn.js"></script><script src="https://cdn.cbd.int/@fancyapps/ui@5.0.28/dist/fancybox/fancybox.umd.js"></script><script src="https://cdn.cbd.int/instant.page@5.2.0/instantpage.js" type="module"></script><script src="https://cdn.cbd.int/vanilla-lazyload@17.8.5/dist/lazyload.iife.min.js"></script><script src="https://cdn.cbd.int/node-snackbar@0.1.16/dist/snackbar.min.js"></script><canvas id="universe"></canvas><script async src="https://npm.elemecdn.com/anzhiyu-theme-static@1.0.0/dark/dark.js"></script><script async src="/anzhiyu/random.js"></script><script async="async">(function () {
+  var grt = new Date("05/01/2024 00:00:00"); //设置网站上线时间
+  var now = new Date();
+  var dnum;
+  var hnum;
+  var mnum;
+  var snum;
+  var nowHour;
+
+  // 计算并更新天数、小时数、分钟数和秒数
+  function updateTime() {
+    now = new Date(); // 更新 now 的值
+    nowHour = now.getHours(); // 更新 nowHour 的值
+    var days = (now - grt) / 1000 / 60 / 60 / 24;
+    dnum = Math.floor(days);
+    var hours = (now - grt) / 1000 / 60 / 60 - 24 * dnum;
+    hnum = Math.floor(hours);
+    if (String(hnum).length == 1) {
+      hnum = "0" + hnum;
+    }
+    var minutes = (now - grt) / 1000 / 60 - 24 * 60 * dnum - 60 * hnum;
+    mnum = Math.floor(minutes);
+    if (String(mnum).length == 1) {
+      mnum = "0" + mnum;
+    }
+    var seconds = (now - grt) / 1000 - 24 * 60 * 60 * dnum - 60 * 60 * hnum - 60 * mnum;
+    snum = Math.round(seconds);
+    if (String(snum).length == 1) {
+      snum = "0" + snum;
+    }
+  }
+
+  // 更新网页中显示的网站运行时间
+  function updateHtml() {
+    const footer = document.getElementById("footer");
+    if (!footer) return
+    let currentTimeHtml = "";
+    if (nowHour < 18 && nowHour >= 9) {
+      // 如果是上班时间，默认就是"安知鱼-上班摸鱼中.svg"图片，不需要更改
+      currentTimeHtml = `本站居然运行了 ${dnum} 天<span id='runtime'> ${hnum} 小时 ${mnum} 分 ${snum} 秒 </span><i class='anzhiyufont anzhiyu-icon-heartbeat' style='color:red'></i>`;
+    } else {
+      // 如果是下班时间，插入"安知鱼-下班啦.svg"图片
+      let img = document.querySelector("#workboard .workSituationImg");
+      if (img != null) {
+        img.src = "";
+        img.title = "";
+        img.alt = "";
+      }
+
+      currentTimeHtml = `本站居然运行了 ${dnum} 天<span id='runtime'> ${hnum} 小时 ${mnum} 分 ${snum} 秒 </span><i class='anzhiyufont anzhiyu-icon-heartbeat' style='color:red'></i>`;
+    }
+
+    if (document.getElementById("runtimeTextTip")) {
+      document.getElementById("runtimeTextTip").innerHTML = currentTimeHtml;
+    }
+  }
+
+  setInterval(() => {
+    updateTime();
+    updateHtml();
+  }, 1000);
+})();</script><div class="js-pjax"><script>(() => {
+  const $mermaid = document.querySelectorAll('#article-container .mermaid-wrap')
+  if ($mermaid.length === 0) return
+  const runMermaid = () => {
+    window.loadMermaid = true
+    const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'default'
+
+    Array.from($mermaid).forEach((item, index) => {
+      const mermaidSrc = item.firstElementChild
+      const mermaidThemeConfig = '%%{init:{ \'theme\':\'' + theme + '\'}}%%\n'
+      const mermaidID = 'mermaid-' + index
+      const mermaidDefinition = mermaidThemeConfig + mermaidSrc.textContent
+
+      const renderFn = mermaid.render(mermaidID, mermaidDefinition)
+
+      const renderV10 = () => {
+        renderFn.then(({svg}) => {
+          mermaidSrc.insertAdjacentHTML('afterend', svg)
+        })
+      }
+
+      const renderV9 = svg => {
+        mermaidSrc.insertAdjacentHTML('afterend', svg)
+      }
+
+      typeof renderFn === 'string' ? renderV9(renderFn) : renderV10()
+    })
+  }
+
+  const loadMermaid = () => {
+    window.loadMermaid ? runMermaid() : getScript('https://cdn.cbd.int/mermaid@10.2.4/dist/mermaid.min.js').then(runMermaid)
+  }
+
+  anzhiyu.addGlobalFn('themeChange', runMermaid, 'mermaid')
+
+  window.pjax ? loadMermaid() : document.addEventListener('DOMContentLoaded', loadMermaid)
+})()</script><input type="hidden" name="page-type" id="page-type" value="post"></div><script async data-pjax src="https://npm.elemecdn.com/anzhiyu-theme-static@1.0.1/bubble/bubble.js"></script><script>var visitorMail = "";
+</script><script async data-pjax src="https://cdn.cbd.int/anzhiyu-theme-static@1.0.0/waterfall/waterfall.js"></script><script src="https://lf3-cdn-tos.bytecdntp.com/cdn/expire-1-M/qrcodejs/1.0.0/qrcode.min.js"></script><link rel="stylesheet" href="https://cdn.cbd.int/anzhiyu-theme-static@1.1.9/icon/ali_iconfont_css.css"><link rel="stylesheet" href="https://cdn.cbd.int/anzhiyu-theme-static@1.0.0/aplayer/APlayer.min.css" media="print" onload="this.media='all'"><script src="https://cdn.cbd.int/anzhiyu-blog-static@1.0.1/js/APlayer.min.js"></script><script src="https://cdn.cbd.int/hexo-anzhiyu-music@1.0.1/assets/js/Meting2.min.js"></script><script src="https://cdn.cbd.int/pjax@0.2.8/pjax.min.js"></script><script>let pjaxSelectors = ["head > title","#config-diff","#body-wrap","#rightside-config-hide","#rightside-config-show",".js-pjax"]
+var pjax = new Pjax({
+  elements: 'a:not([target="_blank"])',
+  selectors: pjaxSelectors,
+  cacheBust: false,
+  analytics: false,
+  scrollRestoration: false
+})
+
+document.addEventListener('pjax:send', function () {
+  // removeEventListener scroll 
+  anzhiyu.removeGlobalFnEvent('pjax')
+  anzhiyu.removeGlobalFnEvent('themeChange')
+
+  document.getElementById('rightside').classList.remove('rightside-show')
+  
+  if (window.aplayers) {
+    for (let i = 0; i < window.aplayers.length; i++) {
+      if (!window.aplayers[i].options.fixed) {
+        window.aplayers[i].destroy()
+      }
+    }
+  }
+
+  typeof typed === 'object' && typed.destroy()
+
+  //reset readmode
+  const $bodyClassList = document.body.classList
+  $bodyClassList.contains('read-mode') && $bodyClassList.remove('read-mode')
+})
+
+document.addEventListener('pjax:complete', function () {
+  window.refreshFn()
+
+  document.querySelectorAll('script[data-pjax]').forEach(item => {
+    const newScript = document.createElement('script')
+    const content = item.text || item.textContent || item.innerHTML || ""
+    Array.from(item.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value))
+    newScript.appendChild(document.createTextNode(content))
+    item.parentNode.replaceChild(newScript, item)
+  })
+
+  GLOBAL_CONFIG.islazyload && window.lazyLoadInstance.update()
+
+  typeof panguInit === 'function' && panguInit()
+
+  // google analytics
+  typeof gtag === 'function' && gtag('config', '', {'page_path': window.location.pathname});
+
+  // baidu analytics
+  typeof _hmt === 'object' && _hmt.push(['_trackPageview',window.location.pathname]);
+
+  typeof loadMeting === 'function' && document.getElementsByClassName('aplayer').length && loadMeting()
+
+  // prismjs
+  typeof Prism === 'object' && Prism.highlightAll()
+})
+
+document.addEventListener('pjax:error', e => {
+  if (e.request.status === 404) {
+    pjax.loadUrl('/404.html')
+  }
+})</script><script async data-pjax src="/assets/js/busuanzi.pure.mini.js"></script><script charset="UTF-8" src="https://cdn.cbd.int/anzhiyu-theme-static@1.1.5/accesskey/accesskey.js"></script></div><div id="popup-window"><div class="popup-window-title">通知</div><div class="popup-window-divider"></div><div class="popup-window-content"><div class="popup-tip">你好呀</div><div class="popup-link"><i class="anzhiyufont anzhiyu-icon-arrow-circle-right"></i></div></div></div></body></html>
